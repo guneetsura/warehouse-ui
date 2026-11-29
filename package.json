@@ -12,7 +12,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "api:types": "openapi-typescript openapi/warehouse-api.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",

@@ -1,0 +1,1873 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Warehouse Management API",
+        "version": "1.0.0",
+        "description": "JSON API for the 5x5 shuttle warehouse: map polling with ETags, pallet details, load and unload, and the shuttle status. Authenticate with an opaque bearer token from /api/v1/auth/login/."
+    },
+    "paths": {
+        "/api/v1/auth/login/": {
+            "post": {
+                "operationId": "v1_auth_login_create",
+                "summary": "Log in",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/logout/": {
+            "post": {
+                "operationId": "v1_auth_logout_create",
+                "summary": "Log out",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/me/": {
+            "get": {
+                "operationId": "v1_auth_me_retrieve",
+                "summary": "Current user",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/occupancy-history/": {
+            "get": {
+                "operationId": "v1_dashboard_occupancy_history_retrieve",
+                "description": "Seven daily points: the closing occupied count for the six previous warehouse-local days and today's live count, which equals the map. Intraday peaks are not represented.",
+                "summary": "Occupancy history",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OccupancyHistory"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/summary/": {
+            "get": {
+                "operationId": "v1_dashboard_summary_retrieve",
+                "description": "Current occupancy, units on hand, distinct products, the pallet with the longest dwell time, today's load and unload counts, and the ten most recent movements. Dwell time is measured at generated_at.",
+                "summary": "Dashboard summary",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DashboardSummary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    }
+                }
+            }
+        },
+        "/api/v1/operations/load/": {
+            "post": {
+                "operationId": "v1_operations_load_create",
+                "description": "Stores a pallet in a free cell. The transfer point A1 never holds stock. The response is the cell after the change, so the client can write it straight into its cache.",
+                "summary": "Load a pallet",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoadRequestRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MutationResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR for a bad field, INVALID_LOCATION for a bad cell."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "LOCATION_OCCUPIED, PALLET_NUMBER_IN_USE or BARCODE_IN_USE."
+                    }
+                }
+            }
+        },
+        "/api/v1/operations/unload/": {
+            "post": {
+                "operationId": "v1_operations_unload_create",
+                "description": "Removes the pallet with this id from this cell. If another pallet is there now the request is rejected with 409 STALE_PALLET and the current pallet in `details`, so a stale screen cannot remove the wrong pallet.",
+                "summary": "Unload a pallet",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnloadRequestRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MutationResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR for a bad field, INVALID_LOCATION for a bad cell."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "LOCATION_EMPTY or STALE_PALLET."
+                    }
+                }
+            }
+        },
+        "/api/v1/pallets/": {
+            "get": {
+                "operationId": "v1_pallets_list",
+                "description": "Pallets with their location, load details and dwell time. Returns stored pallets by default, oldest load first; `status=UNLOADED` or `status=ALL` widens it. `search` matches pallet number, barcode, product name or location code. Page size defaults to 25 and is capped at 100; a page past the end returns no rows with the real count.",
+                "summary": "Inventory list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "ordering",
+                        "schema": {
+                            "enum": [
+                                "pallet_number",
+                                "-pallet_number",
+                                "location",
+                                "-location",
+                                "product_name",
+                                "-product_name",
+                                "quantity",
+                                "-quantity",
+                                "loaded_at",
+                                "-loaded_at"
+                            ],
+                            "type": "string",
+                            "default": "loaded_at",
+                            "minLength": 1
+                        },
+                        "description": "* `pallet_number` - Pallet number, ascending\n* `-pallet_number` - Pallet number, descending\n* `location` - Location code, ascending\n* `-location` - Location code, descending\n* `product_name` - Product name, ascending\n* `-product_name` - Product name, descending\n* `quantity` - Quantity, ascending\n* `-quantity` - Quantity, descending\n* `loaded_at` - Load time, ascending\n* `-loaded_at` - Load time, descending"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "1-based page number."
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Rows per page, 1-100; defaults to 25."
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "enum": [
+                                "STORED",
+                                "UNLOADED",
+                                "ALL"
+                            ],
+                            "type": "string",
+                            "default": "STORED",
+                            "minLength": 1
+                        },
+                        "description": "* `STORED` - Stored\n* `UNLOADED` - Unloaded\n* `ALL` - Every status"
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InventoryPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR: unsupported ordering or status, bad page or page size."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    }
+                }
+            }
+        },
+        "/api/v1/pallets/{id}/": {
+            "get": {
+                "operationId": "v1_pallets_retrieve",
+                "description": "The pallet with its load and unload events in ascending order.",
+                "summary": "Pallet details",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PalletDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND: no pallet has that id."
+                    }
+                }
+            }
+        },
+        "/api/v1/shuttle/": {
+            "get": {
+                "operationId": "v1_shuttle_retrieve",
+                "description": "The shuttle's status. Read-only: the brief does not simulate it.",
+                "summary": "Shuttle status",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Shuttle"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND: no shuttle row exists."
+                    }
+                }
+            }
+        },
+        "/api/v1/users/": {
+            "get": {
+                "operationId": "v1_users_list",
+                "description": "Every account, active or not, paginated with the shared envelope. `search` matches usernames case-insensitively; `role` and `is_active` filter; `ordering` accepts username, date_joined and role, optionally prefixed with `-`.",
+                "summary": "List users",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "is_active",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "ordering",
+                        "schema": {
+                            "enum": [
+                                "username",
+                                "-username",
+                                "date_joined",
+                                "-date_joined",
+                                "role",
+                                "-role"
+                            ],
+                            "type": "string",
+                            "default": "username",
+                            "minLength": 1
+                        },
+                        "description": "* `username` - Username, ascending\n* `-username` - Username, descending\n* `date_joined` - Date joined, ascending\n* `-date_joined` - Date joined, descending\n* `role` - Role, ascending\n* `-role` - Role, descending"
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "1-based page number."
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Rows per page, 1-100; defaults to 25."
+                    },
+                    {
+                        "in": "query",
+                        "name": "role",
+                        "schema": {
+                            "enum": [
+                                "ADMIN",
+                                "AUDITOR",
+                                "TECHNICIAN"
+                            ],
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "description": "* `ADMIN` - Admin\n* `AUDITOR` - Auditor\n* `TECHNICIAN` - Technician"
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserPage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR: unsupported role, is_active, ordering, page or page size."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1_users_create",
+                "description": "Creates an AUDITOR or TECHNICIAN. Usernames are 3-64 characters from ASCII letters, digits, dot, dash and underscore, and unique case-insensitively; passwords are 12-128 characters with whitespace preserved.",
+                "summary": "Create a user",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserCreateRequestRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUser"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR: bad username, password or role."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "USERNAME_TAKEN: a case-insensitive duplicate."
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{id}/": {
+            "patch": {
+                "operationId": "v1_users_partial_update",
+                "description": "Changes a role (AUDITOR or TECHNICIAN only) and/or the active flag. An admin cannot change their own role or active state, and the last active admin cannot be removed. Deactivation revokes that user's tokens; a role change does not.",
+                "summary": "Update a user",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedUserUpdateRequestRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUser"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR: no field, bad role or non-boolean is_active."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND: no user has that id."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "SELF_CHANGE_NOT_ALLOWED or LAST_ADMIN."
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{id}/set-password/": {
+            "post": {
+                "operationId": "v1_users_set_password",
+                "description": "Sets a 12-128 character password and revokes every token that user holds, including the caller's own token when an admin resets their own password (their next request is 401). Works for inactive users.",
+                "summary": "Set a user's password",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserSetPasswordRequestRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "VALIDATION_ERROR: password length."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "ACTION_NOT_ALLOWED: the role may not perform this action."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "NOT_FOUND: no user has that id."
+                    }
+                }
+            }
+        },
+        "/api/v1/warehouse/map/": {
+            "get": {
+                "operationId": "v1_warehouse_map_retrieve",
+                "description": "All 25 cells sorted by code, the current revision and the time the body was built. Send the returned ETag back as If-None-Match to get 304 while nothing has changed.",
+                "summary": "Warehouse map",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MapResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "304": {
+                        "description": "Nothing changed since the sent ETag."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": "Missing, invalid or expired token."
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AdminUser": {
+                "type": "object",
+                "description": "The user object the admin table shows; never a hash, token or last_login.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "username": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/RoleEnum"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "date_joined": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "date_joined",
+                    "id",
+                    "is_active",
+                    "role",
+                    "username"
+                ]
+            },
+            "AssignableRoleEnum": {
+                "enum": [
+                    "AUDITOR",
+                    "TECHNICIAN"
+                ],
+                "type": "string",
+                "description": "* `AUDITOR` - AUDITOR\n* `TECHNICIAN` - TECHNICIAN"
+            },
+            "Cell": {
+                "type": "object",
+                "description": "One cell of the grid, after a change or as the map shows it.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/KindEnum"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/StateEnum"
+                    },
+                    "pallet": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PalletInCell"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "code",
+                    "kind",
+                    "pallet",
+                    "state"
+                ]
+            },
+            "DashboardSummary": {
+                "type": "object",
+                "properties": {
+                    "generated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "revision": {
+                        "type": "integer"
+                    },
+                    "capacity": {
+                        "type": "integer"
+                    },
+                    "occupied": {
+                        "type": "integer"
+                    },
+                    "free": {
+                        "type": "integer"
+                    },
+                    "utilisation_percent": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "units_on_hand": {
+                        "type": "integer"
+                    },
+                    "distinct_products": {
+                        "type": "integer"
+                    },
+                    "oldest_pallet": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OldestPallet"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "loads_today": {
+                        "type": "integer"
+                    },
+                    "unloads_today": {
+                        "type": "integer"
+                    },
+                    "recent_movements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Movement"
+                        }
+                    }
+                },
+                "required": [
+                    "capacity",
+                    "distinct_products",
+                    "free",
+                    "generated_at",
+                    "loads_today",
+                    "occupied",
+                    "oldest_pallet",
+                    "recent_movements",
+                    "revision",
+                    "units_on_hand",
+                    "unloads_today",
+                    "utilisation_percent"
+                ]
+            },
+            "ErrorEnvelope": {
+                "type": "object",
+                "description": "The body of every error response.\n\n``fields`` maps a field name to a message for validation failures.\n``details`` carries a machine-readable extra object when a conflict needs\none: STALE_PALLET puts ``current_pallet`` there.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "details": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "InventoryPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "total_pages": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InventoryRow"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results",
+                    "total_pages"
+                ]
+            },
+            "InventoryRow": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PalletStatusEnum"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "loaded_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "loaded_by": {
+                        "type": "string"
+                    },
+                    "unloaded_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "unloaded_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "dwell_seconds": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "barcode",
+                    "dwell_seconds",
+                    "id",
+                    "loaded_at",
+                    "loaded_by",
+                    "location",
+                    "pallet_number",
+                    "product_name",
+                    "quantity",
+                    "status",
+                    "unloaded_at",
+                    "unloaded_by"
+                ]
+            },
+            "KindEnum": {
+                "enum": [
+                    "TRANSFER",
+                    "STORAGE"
+                ],
+                "type": "string",
+                "description": "* `TRANSFER` - Transfer point\n* `STORAGE` - Storage cell"
+            },
+            "LoadRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer"
+                    },
+                    "location": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "barcode",
+                    "location",
+                    "pallet_number",
+                    "product_name",
+                    "quantity"
+                ]
+            },
+            "LoginRequest": {
+                "type": "object",
+                "properties": {
+                    "username": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                    },
+                    "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "password",
+                    "username"
+                ]
+            },
+            "LoginResponse": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    }
+                },
+                "required": [
+                    "expires_at",
+                    "token",
+                    "user"
+                ]
+            },
+            "MapResponse": {
+                "type": "object",
+                "properties": {
+                    "revision": {
+                        "type": "integer"
+                    },
+                    "generated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "cells": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Cell"
+                        }
+                    }
+                },
+                "required": [
+                    "cells",
+                    "generated_at",
+                    "revision"
+                ]
+            },
+            "Movement": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "actor": {
+                        "type": "string"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "actor",
+                    "id",
+                    "location",
+                    "occurred_at",
+                    "pallet_number",
+                    "product_name",
+                    "type"
+                ]
+            },
+            "MutationResponse": {
+                "type": "object",
+                "description": "201 for a load and 200 for an unload: the cell, the pallet, the revision.",
+                "properties": {
+                    "cell": {
+                        "$ref": "#/components/schemas/Cell"
+                    },
+                    "pallet": {
+                        "$ref": "#/components/schemas/PalletMutation"
+                    },
+                    "revision": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "cell",
+                    "pallet",
+                    "revision"
+                ]
+            },
+            "OccupancyHistory": {
+                "type": "object",
+                "properties": {
+                    "generated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "capacity": {
+                        "type": "integer"
+                    },
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OccupancyPoint"
+                        }
+                    }
+                },
+                "required": [
+                    "capacity",
+                    "generated_at",
+                    "points",
+                    "timezone"
+                ]
+            },
+            "OccupancyPoint": {
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "occupied": {
+                        "type": "integer"
+                    },
+                    "free": {
+                        "type": "integer"
+                    },
+                    "live": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "date",
+                    "free",
+                    "live",
+                    "occupied"
+                ]
+            },
+            "OldestPallet": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "loaded_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "dwell_seconds": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "dwell_seconds",
+                    "id",
+                    "loaded_at",
+                    "location",
+                    "pallet_number",
+                    "product_name"
+                ]
+            },
+            "PalletDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PalletStatusEnum"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "loaded_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "loaded_by": {
+                        "type": "string"
+                    },
+                    "unloaded_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "unloaded_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PalletEvent"
+                        }
+                    }
+                },
+                "required": [
+                    "barcode",
+                    "events",
+                    "id",
+                    "loaded_at",
+                    "loaded_by",
+                    "location",
+                    "pallet_number",
+                    "product_name",
+                    "quantity",
+                    "status",
+                    "unloaded_at",
+                    "unloaded_by"
+                ]
+            },
+            "PalletEvent": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "actor": {
+                        "type": "string"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "actor",
+                    "id",
+                    "location",
+                    "occurred_at",
+                    "type"
+                ]
+            },
+            "PalletInCell": {
+                "type": "object",
+                "description": "The short pallet form embedded in a map cell.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "pallet_number",
+                    "product_name",
+                    "quantity"
+                ]
+            },
+            "PalletMutation": {
+                "type": "object",
+                "description": "The pallet a load or unload changed.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "pallet_number": {
+                        "type": "string"
+                    },
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PalletStatusEnum"
+                    },
+                    "location": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "barcode",
+                    "id",
+                    "location",
+                    "pallet_number",
+                    "product_name",
+                    "quantity",
+                    "status"
+                ]
+            },
+            "PalletStatusEnum": {
+                "enum": [
+                    "STORED",
+                    "UNLOADED"
+                ],
+                "type": "string",
+                "description": "* `STORED` - Stored\n* `UNLOADED` - Unloaded"
+            },
+            "PatchedUserUpdateRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "$ref": "#/components/schemas/AssignableRoleEnum"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "RoleEnum": {
+                "enum": [
+                    "ADMIN",
+                    "AUDITOR",
+                    "TECHNICIAN"
+                ],
+                "type": "string",
+                "description": "* `ADMIN` - Admin\n* `AUDITOR` - Auditor\n* `TECHNICIAN` - Technician"
+            },
+            "Shuttle": {
+                "type": "object",
+                "properties": {
+                    "identifier": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ShuttleStatusEnum"
+                    },
+                    "battery_percent": {
+                        "type": "integer"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "battery_percent",
+                    "identifier",
+                    "status",
+                    "updated_at"
+                ]
+            },
+            "ShuttleStatusEnum": {
+                "enum": [
+                    "IDLE",
+                    "MOVING",
+                    "CHARGING",
+                    "ERROR",
+                    "OFFLINE"
+                ],
+                "type": "string",
+                "description": "* `IDLE` - Idle\n* `MOVING` - Moving\n* `CHARGING` - Charging\n* `ERROR` - Error\n* `OFFLINE` - Offline"
+            },
+            "StateEnum": {
+                "enum": [
+                    "FREE",
+                    "OCCUPIED",
+                    "TRANSFER"
+                ],
+                "type": "string",
+                "description": "* `FREE` - FREE\n* `OCCUPIED` - OCCUPIED\n* `TRANSFER` - TRANSFER"
+            },
+            "TypeEnum": {
+                "enum": [
+                    "LOAD",
+                    "UNLOAD"
+                ],
+                "type": "string",
+                "description": "* `LOAD` - Load\n* `UNLOAD` - Unload"
+            },
+            "UnloadRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "location": {
+                        "type": "string"
+                    },
+                    "pallet_id": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "location",
+                    "pallet_id"
+                ]
+            },
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "username": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "readOnly": true,
+                        "title": "Email address"
+                    },
+                    "role": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RoleEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "title": "Active",
+                        "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
+                    }
+                },
+                "required": [
+                    "email",
+                    "first_name",
+                    "id",
+                    "is_active",
+                    "last_name",
+                    "role",
+                    "username"
+                ]
+            },
+            "UserCreateRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "username": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "password": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/AssignableRoleEnum"
+                    }
+                },
+                "required": [
+                    "password",
+                    "role",
+                    "username"
+                ]
+            },
+            "UserPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "page_size": {
+                        "type": "integer"
+                    },
+                    "total_pages": {
+                        "type": "integer"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminUser"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "page",
+                    "page_size",
+                    "results",
+                    "total_pages"
+                ]
+            },
+            "UserSetPasswordRequestRequest": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "password"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "opaque"
+            }
+        }
+    }
+}
