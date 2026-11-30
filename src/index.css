@@ -85,7 +85,7 @@
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-tap: 150ms;
   --dur-enter: 180ms;
-  --dur-bar: 220ms;
+  --dur-bar: 320ms;
 }
 
 /*
@@ -401,8 +401,9 @@
 
   /*
    * Motion contract. Everything below composites transform/opacity only, so a
-   * press or a route change never reflows the grid, and nothing runs longer
-   * than 220 ms except the deliberate 3 s confirmation ring.
+   * press or a route change never reflows the grid. Entrances finish in 260 ms
+   * and telemetry fills in 320 ms; only the confirmation ring and the ambient
+   * rail/sensor loops run longer.
    */
   .press {
     transition:
@@ -448,6 +449,22 @@
   .bar-col {
     animation: bar-col-in var(--dur-bar) var(--ease-glide) both;
     animation-delay: calc(var(--bar-index, 0) * 26ms);
+  }
+
+  /* KPI and stat tiles rise 6 px, 45 ms apart; the fourth starts at 135 ms. */
+  .rise-stagger {
+    animation: rise-stagger 260ms var(--ease-glide) both;
+    animation-delay: calc(var(--stagger-index, 0) * 45ms);
+  }
+
+  /* Dashes travel along the shuttle guide rail. */
+  .rail-flow path {
+    animation: dash-flow 1.6s linear infinite;
+  }
+
+  /* Front sensor arcs breathe out of the scan bar. */
+  .sensor-arc {
+    animation: sensor-arc 2.6s ease-in-out infinite;
   }
 
   /* Indeterminate route/auth bar: a 40% band crossing the header edge. */
@@ -680,6 +697,33 @@
   }
 }
 
+@keyframes rise-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes sensor-arc {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  45% {
+    opacity: 0.9;
+  }
+}
+
 @keyframes loading-sweep {
   from {
     transform: translate3d(-100%, 0, 0);
@@ -732,12 +776,23 @@
   .enter-rise,
   .enter-sheet,
   .enter-fade,
+  .rise-stagger,
   .seg-in,
   .bar-grow,
   .bar-col {
     animation: none;
     opacity: 1;
     transform: none;
+  }
+
+  /* The schematic stays still: no rail or arc travel. */
+  .rail-flow path,
+  .sensor-arc {
+    animation: none;
+  }
+
+  .sensor-arc {
+    opacity: 0.6;
   }
 
   /* Still a visible "busy" band, just no travel. */

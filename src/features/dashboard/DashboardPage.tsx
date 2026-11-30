@@ -220,7 +220,10 @@ export function DashboardPage() {
         aria-label="Current statistics"
         className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--panel-shadow)] lg:grid-cols-4"
       >
-        <div className="flex h-full flex-col border-r border-b border-border p-4 sm:p-5 lg:border-b-0">
+        <div
+          className="rise-stagger flex h-full flex-col border-r border-b border-border p-4 sm:p-5 lg:border-b-0"
+          style={{ "--stagger-index": 0 } as CSSProperties}
+        >
           <p className="tech-label">Occupied</p>
           <p
             data-stat="occupied"
@@ -250,7 +253,10 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="flex h-full flex-col border-b border-border p-4 sm:p-5 lg:border-r lg:border-b-0">
+        <div
+          className="rise-stagger flex h-full flex-col border-b border-border p-4 sm:p-5 lg:border-r lg:border-b-0"
+          style={{ "--stagger-index": 1 } as CSSProperties}
+        >
           <p className="tech-label">Utilisation</p>
           <p
             data-stat="utilisation"
@@ -263,7 +269,10 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex h-full flex-col border-r border-border p-4 sm:p-5 lg:border-r">
+        <div
+          className="rise-stagger flex h-full flex-col border-r border-border p-4 sm:p-5 lg:border-r"
+          style={{ "--stagger-index": 2 } as CSSProperties}
+        >
           <p className="tech-label">Units on hand</p>
           <p
             data-stat="units"
@@ -276,7 +285,10 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex h-full flex-col p-4 sm:p-5">
+        <div
+          className="rise-stagger flex h-full flex-col p-4 sm:p-5"
+          style={{ "--stagger-index": 3 } as CSSProperties}
+        >
           <p className="tech-label">Today</p>
           <p className="mt-2 flex items-baseline gap-1.5 text-[28px] leading-none font-semibold tracking-tight">
             <span data-stat="today-in" className="readout tabular-nums text-foreground">

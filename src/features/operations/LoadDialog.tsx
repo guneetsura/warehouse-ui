@@ -6,6 +6,7 @@ import { ArrowDownToLine } from "lucide-react"
 
 import { ApiError, type Cell } from "@/api/client"
 import { useLoadPallet } from "@/api/queries"
+import { Spinner } from "@/components/Spinner"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { ErrorBanner, Field, Select, TextInput } from "@/components/ui/field"
@@ -182,6 +183,7 @@ export function LoadDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? <Spinner /> : null}
               {mutation.isPending ? "Loading…" : "Load pallet"}
             </Button>
           </div>

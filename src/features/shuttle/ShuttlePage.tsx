@@ -58,13 +58,18 @@ function Diagnostic({
   label,
   icon: Icon,
   children,
+  index,
 }: {
   label: string
   icon: LucideIcon
   children: ReactNode
+  index: number
 }) {
   return (
-    <div className="rounded-[10px] border border-border bg-card p-4">
+    <div
+      className="rise-stagger rounded-[10px] border border-border bg-card p-4"
+      style={{ "--stagger-index": index } as CSSProperties}
+    >
       <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
         <Icon className="size-4" aria-hidden="true" />
         {label}
@@ -83,9 +88,21 @@ function ShuttleSchematic({ identifier }: { identifier: string }) {
     <svg
       viewBox="0 0 280 140"
       role="img"
-      aria-label={`Top view schematic of ${identifier}: a chamfered body on four wheels with a front sensor bar and an orange scan beam.`}
+      aria-label={`Top view schematic of ${identifier}: a chamfered body on four wheels with a front sensor bar whose scan arcs breathe outward.`}
       className="mx-auto h-auto w-full"
     >
+      {/* Guide rail: the dashes travel toward the front of the unit. */}
+      <g
+        className="rail-flow"
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="1"
+        strokeDasharray="5 7"
+        opacity="0.45"
+      >
+        <path d="M24 130h232" />
+      </g>
+
       {/* Registration marks and the bay range this unit covers. */}
       <g fill="none" stroke="var(--console-border)" strokeWidth="1">
         <path d="M12 30v-8h8M268 30v-8h-8M12 110v8h8M268 110v8h-8" />
@@ -102,11 +119,6 @@ function ShuttleSchematic({ identifier }: { identifier: string }) {
       >
         A1 ⇄ E5
       </text>
-
-      {/* Scan beam and node, in front of the sensor bar. */}
-      <g stroke="var(--accent)" strokeWidth="1.5" opacity="0.7">
-        <path d="M231 70 266 52M231 70 266 88" fill="none" />
-      </g>
 
       {/* Four wheels, partly under the body edge. */}
       <g
@@ -170,6 +182,18 @@ function ShuttleSchematic({ identifier }: { identifier: string }) {
         strokeLinecap="round"
       />
       <circle cx="228" cy="70" r="3" fill="var(--accent)" />
+
+      {/* The front scan array breathes outward, so the unit reads as live. */}
+      <g
+        className="sensor-arc"
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      >
+        <path d="M236 54a16 16 0 0 1 0 32" opacity="0.55" />
+        <path d="M244 46a24 24 0 0 1 0 48" opacity="0.3" />
+      </g>
     </svg>
   )
 }
@@ -301,13 +325,13 @@ export function ShuttlePage() {
           </section>
 
           <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Diagnostic label="Unit ID" icon={Cpu}>
+            <Diagnostic label="Unit ID" icon={Cpu} index={0}>
               <p className="readout truncate text-sm font-medium text-foreground">
                 {data.identifier}
               </p>
             </Diagnostic>
 
-            <Diagnostic label="Status" icon={Radio}>
+            <Diagnostic label="Status" icon={Radio} index={1}>
               <p className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <span
                   className={cn(
@@ -320,13 +344,13 @@ export function ShuttlePage() {
               </p>
             </Diagnostic>
 
-            <Diagnostic label="Battery" icon={BatteryCharging}>
+            <Diagnostic label="Battery" icon={BatteryCharging} index={2}>
               <p className="readout text-sm font-medium text-foreground">
                 {data.battery_percent}%
               </p>
             </Diagnostic>
 
-            <Diagnostic label="Last updated" icon={Clock}>
+            <Diagnostic label="Last updated" icon={Clock} index={3}>
               <p className="readout text-[11px] leading-relaxed text-foreground">
                 {formatDateTime(data.updated_at)}
               </p>

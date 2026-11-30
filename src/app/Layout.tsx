@@ -1,11 +1,9 @@
 import { Suspense } from "react"
-import { useIsFetching } from "@tanstack/react-query"
 import { NavLink, Outlet, useLocation } from "react-router"
 import { Activity, LogOut, Map as MapIcon, Truck, Users } from "lucide-react"
 import type { ComponentType } from "react"
 
 import type { Role } from "@/api/client"
-import { LoadingBar } from "@/components/LoadingBar"
 import { RobowareMark } from "@/components/RobowareMark"
 import { useAuth } from "@/features/auth/session"
 import { cn } from "@/lib/utils"
@@ -31,10 +29,6 @@ const NAV: NavItem[] = [
 export function Layout() {
   const { user, logout } = useAuth()
   const location = useLocation()
-  // Only a query that has never resolved counts: the 3 s map poll stays quiet.
-  const pending = useIsFetching({
-    predicate: (query) => query.state.status === "pending",
-  })
   const items = user ? NAV.filter((item) => item.roles.includes(user.role)) : []
 
   return (
@@ -44,7 +38,6 @@ export function Layout() {
       </a>
 
       <header className="sticky top-0 z-30 h-14 border-b border-border bg-card/95 backdrop-blur">
-        <LoadingBar active={pending > 0} />
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" className="flex shrink-0 items-center gap-2.5">

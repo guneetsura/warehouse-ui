@@ -7,6 +7,7 @@ import { z } from "zod"
 import { ApiError, type Role } from "@/api/client"
 import { useCreateUser, useSetPassword, useUpdateUser, useUsers } from "@/api/queries"
 import type { components } from "@/api/schema"
+import { Spinner } from "@/components/Spinner"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { ErrorBanner, Field, Select, TextInput } from "@/components/ui/field"
@@ -138,6 +139,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
             Cancel
           </Button>
           <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? <Spinner /> : null}
             {create.isPending ? "Creating…" : "Create user"}
           </Button>
         </div>
@@ -247,6 +249,7 @@ function SetPasswordDialog({
             Cancel
           </Button>
           <Button type="submit" disabled={setPassword.isPending}>
+            {setPassword.isPending ? <Spinner /> : null}
             {setPassword.isPending ? "Saving…" : "Set password"}
           </Button>
         </div>
@@ -533,15 +536,14 @@ export function UsersPage() {
                             self ? "You cannot deactivate your own account" : undefined
                           }
                         >
-                          {user.is_active ? (
-                            <>
-                              <PowerOff className="size-3.5" aria-hidden="true" /> Deactivate
-                            </>
+                          {update.isPending && update.variables?.id === user.id ? (
+                            <Spinner />
+                          ) : user.is_active ? (
+                            <PowerOff className="size-3.5" aria-hidden="true" />
                           ) : (
-                            <>
-                              <Power className="size-3.5" aria-hidden="true" /> Activate
-                            </>
+                            <Power className="size-3.5" aria-hidden="true" />
                           )}
+                          {user.is_active ? "Deactivate" : "Activate"}
                         </Button>
                       </div>
                     </td>

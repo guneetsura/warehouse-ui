@@ -3,6 +3,7 @@ import { ArrowUpFromLine } from "lucide-react"
 
 import { ApiError, type Cell } from "@/api/client"
 import { useUnloadPallet } from "@/api/queries"
+import { Spinner } from "@/components/Spinner"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { ErrorBanner } from "@/components/ui/field"
@@ -95,6 +96,7 @@ export function UnloadDialog({
             Cancel
           </Button>
           <Button variant="destructive" onClick={unload} disabled={mutation.isPending}>
+            {mutation.isPending ? <Spinner /> : null}
             {mutation.isPending ? "Unloading…" : "Unload pallet"}
           </Button>
         </div>

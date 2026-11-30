@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import { LoadingBar } from "@/components/LoadingBar"
+import { Spinner } from "@/components/Spinner"
 import { RobowareMark } from "@/components/RobowareMark"
 import { Button } from "@/components/ui/button"
 import { ErrorBanner, Field, TextInput } from "@/components/ui/field"
@@ -192,6 +193,7 @@ export function LoginPage() {
                   className="w-full hover:opacity-100"
                   disabled={mutation.isPending}
                 >
+                  {mutation.isPending ? <Spinner /> : null}
                   {mutation.isPending ? "Signing in…" : "Sign in"}
                 </Button>
 
