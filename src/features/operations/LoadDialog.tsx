@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { ArrowDownToLine } from "lucide-react"
 
 import { ApiError, type Cell } from "@/api/client"
 import { useLoadPallet } from "@/api/queries"
@@ -74,7 +75,7 @@ export function LoadDialog({
       { ...values, quantity: Number(values.quantity) },
       {
         onSuccess: (result) => {
-          onLoaded?.(result.cell, values.pallet_number)
+          onLoaded?.(result.cell, result.pallet.pallet_number)
           onClose()
         },
         onError: (cause) => {
@@ -102,21 +103,39 @@ export function LoadDialog({
       title="Load a pallet"
       description="The pallet is stored in the chosen cell immediately; A1 is only the transfer point."
     >
-      {freeCells.length === 0 ? (
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-border bg-background-raised px-3 py-2">
+        <span className="tech-label flex items-center gap-2">
+          <ArrowDownToLine className="size-3.5 text-(--free-ink)" aria-hidden="true" />
+          Inbound
+        </span>
+        <span className="readout text-[10px] text-muted-foreground">
+          {freeCells.length} SLOT{freeCells.length === 1 ? "" : "S"} AVAILABLE
+        </span>
+      </div>
+
+      {choices.length === 0 ? (
         <ErrorBanner message="There are no free storage cells. Unload a pallet first." />
       ) : (
-        <form className="space-y-4" onSubmit={onSubmit}>
+        <form className="space-y-4" noValidate onSubmit={onSubmit}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Pallet number" htmlFor="load-pallet" error={errors.pallet_number?.message}>
               <TextInput
                 id="load-pallet"
                 autoFocus
                 placeholder="PLT-0100"
+                autoComplete="off"
+                spellCheck={false}
                 {...register("pallet_number")}
               />
             </Field>
             <Field label="Barcode" htmlFor="load-barcode" error={errors.barcode?.message}>
-              <TextInput id="load-barcode" placeholder="8901234500100" {...register("barcode")} />
+              <TextInput
+                id="load-barcode"
+                placeholder="8901234500100"
+                autoComplete="off"
+                spellCheck={false}
+                {...register("barcode")}
+              />
             </Field>
           </div>
 
@@ -124,6 +143,7 @@ export function LoadDialog({
             <TextInput
               id="load-product"
               placeholder="Synthetic widget"
+              autoComplete="off"
               {...register("product_name")}
             />
           </Field>
@@ -157,7 +177,7 @@ export function LoadDialog({
 
           <ErrorBanner message={banner} />
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>

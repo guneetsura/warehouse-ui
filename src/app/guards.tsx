@@ -1,12 +1,26 @@
+import { useEffect, useState } from "react"
 import { Navigate, Outlet, useLocation } from "react-router"
 
-import { useAuth } from "@/features/auth/AuthProvider"
+import { useAuth } from "@/features/auth/session"
 import type { Role } from "@/api/client"
 
 export function Splash() {
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 4000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   return (
-    <div className="flex min-h-screen items-center justify-center p-6 text-sm text-muted-foreground">
-      Loading the warehouse…
+    <div
+      role="status"
+      className="enter-fade flex min-h-dvh flex-col items-center justify-center gap-2 p-6 text-sm text-muted-foreground"
+    >
+      <span>Loading the warehouse…</span>
+      {slow ? (
+        <span className="text-xs">Waking the server; this free tier sleeps when idle.</span>
+      ) : null}
     </div>
   )
 }

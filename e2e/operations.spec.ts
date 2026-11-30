@@ -62,7 +62,9 @@ test("technician loads a pallet into a free cell", async ({ page }) => {
   await page.locator("#load-location").selectOption("E1")
   await page.getByRole("button", { name: "Load pallet" }).click()
 
-  await expect(page.getByRole("status")).toContainText(`${pallet} was loaded into E1.`)
+  await expect(
+    page.getByRole("status").filter({ hasText: `${pallet} was loaded into E1.` }),
+  ).toBeVisible()
   const cell = page.getByRole("button", { name: `E1, occupied, pallet ${pallet}` })
   await expect(cell).toBeVisible()
 
@@ -126,10 +128,24 @@ test("unloading a pallet frees the cell", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText(pallet)
   await page.getByRole("button", { name: "Unload pallet" }).click()
 
-  await expect(page.getByRole("status")).toContainText(
-    `${pallet} was unloaded from E3; the cell is free.`,
-  )
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: `${pallet} was unloaded from E3; the cell is free.` }),
+  ).toBeVisible()
   await expect(page.getByRole("button", { name: "E3, free" })).toBeVisible()
+})
+
+test("a map cell can be selected from the keyboard", async ({ page }) => {
+  await page.goto("/")
+
+  const transfer = page.getByRole("button", { name: "A1, transfer point", exact: true })
+  await expect(transfer).toBeVisible()
+  await transfer.focus()
+  await expect(transfer).toBeFocused()
+
+  await page.keyboard.press("Enter")
+  await expect(transfer).toHaveAttribute("aria-pressed", "true")
 })
 
 test("a second browser context sees a change within five seconds", async ({ browser }) => {
@@ -152,7 +168,9 @@ test("a second browser context sees a change within five seconds", async ({ brow
     await actor.locator("#load-product").fill("Sync widget")
     await actor.locator("#load-quantity").fill("2")
     await actor.getByRole("button", { name: "Load pallet" }).click()
-    await expect(actor.getByRole("status")).toContainText("was loaded into E4.")
+    await expect(
+      actor.getByRole("status").filter({ hasText: "was loaded into E4." }),
+    ).toBeVisible()
 
     // The watcher only polls; it never acts.
     await expect(

@@ -12,10 +12,13 @@ unload actions, the shuttle status, the auditor dashboard and admin user managem
 
 | Part | URL |
 |---|---|
-| UI | `<UI_HOSTED_URL — to be filled at deployment>` |
-| API | `<API_HOSTED_URL — to be filled at deployment>` |
+| UI | <https://iitb-assignment-ui.vercel.app> |
+| API | <https://iitb-assignment.vercel.app> |
 
-These are placeholders. No hosted deployment has been made; the application runs locally (see below).
+The UI is a static Vercel build (`vercel.json` rewrites every path to `index.html` for client-side
+routing, with `VITE_API_BASE_URL` pointing at the API project). The API runs as a Vercel Python
+function against a seeded Neon Postgres branch. Sign in with the three demo accounts from the six
+`EVAL_*` values; `https://iitb-assignment.vercel.app/health/` is the unauthenticated readiness check.
 
 ## Overview
 
@@ -159,17 +162,22 @@ prints a value.
 
 ## Recorded test results
 
-- Command: `npm test` (Playwright, Chromium, one worker), against a local API using a temporary
-  `SQLITE_PATH` (migrated and seeded) and Vite on 5173.
-- Date: **30 November 2026**.
-- Result: **11 passed, 0 failed, 0 skipped**, three consecutive runs on the same database
-  (12.4 s, 12.4 s, 12.6 s), exit code 0 each time. The JSON report recorded
-  `tests 11, expected 11, unexpected 0, flaky 0, skipped 0`.
-- Covered: role login and navigation; technician load (cell shows occupied with matching details);
-  load into a cell taken meanwhile rejected with a message and no change; unload frees the cell; a
-  second browser context sees the change within 5 seconds; auditor has no controls and a direct API
-  call returns 403; admin creates a user who can log in, then deactivates them and the old token
-  returns 401; dashboard counts equal map counts; the map and Load dialog at 375 px.
+- Command: `npm test` (Playwright, Chromium, one worker), against a local API on a seeded SQLite
+  database and Vite on 5173.
+- Date: **1 December 2026**.
+- Result: **15 passed, 0 failed, 0 skipped**, 23.8 s, exit code 0. The JSON report recorded
+  `expected 15, unexpected 0, flaky 0, skipped 0`.
+- Covered: role login and navigation for all three roles; technician load (cell shows occupied with
+  matching details); load into a cell taken meanwhile rejected with a message and no change; unload
+  frees the cell; a second browser context sees the change within 5 seconds; auditor has no controls
+  and a direct API call returns 403; admin creates a user who can log in, then deactivates them and
+  the old token returns 401; admin changes a role and the API stores it; admin resets a password, the
+  old token stops working and the new password signs in; dashboard counts equal map counts; the map
+  and Load dialog at 375 px; keyboard selection of a map cell; theme switch persists across a reload.
+- Environment note: on this Windows host Playwright must run with `TMP` and `TEMP` pointing at a
+  writable directory. SQLite savepoints create a statement journal under `%LOCALAPPDATA%\Temp`, and a
+  sandbox that denies that path turns the four mutating tests into HTTP 500s. The workaround is
+  environmental; no application code depends on it.
 
 These are the real counts from the run recorded in `planning/WORK_LOG.md`; they are not estimated or
 edited. The API suite is separate (`pytest`, see the API README).
@@ -227,18 +235,30 @@ third-party script on the page, tokens expire after 8 hours and can be revoked s
 
 - Map cells are real `<button>`s with labels such as "B2, occupied, pallet PLT-1001"; state is shown
   by colour, text and icon, never colour alone.
-- A1 is drawn as a distinct blue, dashed, square "Transfer" cell.
+- A1 is drawn as a distinct blue, dashed, hatched "Transfer" cell.
 - Free/occupied wording stays visible at 375 px, targets are at least 44 px, and navigation moves to
-  a bottom tab bar below 768 px.
-- Dialogs are bottom sheets below 640 px, close on Escape, and keep focus rings visible; the tested
-  cells measured 14.9:1 to 20.3:1 text/background contrast.
+  a bottom tab bar below 768 px; details and dialogs become bottom sheets above the tab bar.
+- Dialogs close on Escape and keep focus rings visible.
+- The shell is a tactile light-industrial HMI: a matte `#F2F3F5` chassis, white machined plates,
+  1 px hairlines, carbon command bars and one orange signal (`#FF5500`). Geist sets the prose; Geist
+  Mono with tabular numerals sets counts, pallet ids, coordinates and timestamps. Free, occupied and
+  transfer cells repeat their state with a border treatment, an icon shape and a word.
+- A 52x32 two-position switch in the header selects the night-shift theme. It writes
+  `localStorage["warehouse.theme"]`, follows `prefers-color-scheme` on the first visit only, and an
+  inline boot script applies the class before paint. Night shift uses a near-black chassis, raised
+  `#16181D` plates and a violet signal (`#A78BFA`); the favicon node follows the same colour split.
+- Token-pair contrast is 7.29:1, 7.60:1 and 8.01:1 for free/occupied/transfer ink in light, and
+  11.31:1, 9.49:1 and 9.79:1 in dark; secondary ink is 4.90:1 on the light chassis.
+- The layout is built for 1280x900, 768x1024 and 375x812, and the mobile spec asserts no horizontal
+  overflow and targets of at least 44 px. The final browser audit could not be rerun in this
+  environment (see `DESIGN.md` section 10.3).
 
 ## Known limitations
 
-- Not deployed yet; the hosted URLs above are placeholders. The UI has been exercised against SQLite
-  only, like the API.
-- The production bundle is a single chunk of about 923 kB (gzip 276 kB); route-level code splitting is
-  not implemented.
+- The UI is exercised against SQLite locally and against the seeded Neon branch when run at the
+  hosted URLs; the full mutating suite has not been run against the hosted pair.
+- The production bundle is a single chunk of about 943 kB (gzip 272 kB); route-level code splitting
+  is not implemented.
 - The seven-day chart shows closing counts (one value per day), not intraday peaks.
 - History and dashboard refresh only when their screen is opened or invalidated by a mutation; only
   the map polls continuously.

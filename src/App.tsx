@@ -1,3 +1,4 @@
+import { lazy } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
@@ -5,10 +6,22 @@ import { Layout } from "@/app/Layout"
 import { RequireAuth, RequireRole } from "@/app/guards"
 import { AuthProvider } from "@/features/auth/AuthProvider"
 import { LoginPage } from "@/features/auth/LoginPage"
-import { DashboardPage } from "@/features/dashboard/DashboardPage"
-import { MapPage } from "@/features/map/MapPage"
-import { ShuttlePage } from "@/features/shuttle/ShuttlePage"
-import { UsersPage } from "@/features/users/UsersPage"
+
+// Route-level splits keep Recharts and the admin screens out of the first load.
+const MapPage = lazy(() =>
+  import("@/features/map/MapPage").then((module) => ({ default: module.MapPage })),
+)
+const ShuttlePage = lazy(() =>
+  import("@/features/shuttle/ShuttlePage").then((module) => ({ default: module.ShuttlePage })),
+)
+const DashboardPage = lazy(() =>
+  import("@/features/dashboard/DashboardPage").then((module) => ({
+    default: module.DashboardPage,
+  })),
+)
+const UsersPage = lazy(() =>
+  import("@/features/users/UsersPage").then((module) => ({ default: module.UsersPage })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {

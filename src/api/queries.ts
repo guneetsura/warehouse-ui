@@ -6,6 +6,7 @@ import {
   api,
   apiErrorFrom,
   clearMapCache,
+  expireSession,
   fetchMap,
   unwrap,
   type Cell,
@@ -205,11 +206,16 @@ export function useSetPassword() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (input: { id: number; password: string }) => {
+      // 204 No Content, so this stays outside unwrap: there is no body to
+      // return, but a 401 must still end the session like every other call.
       const result = await api.POST("/api/v1/users/{id}/set-password/", {
         params: { path: { id: input.id } },
         body: { password: input.password },
       })
       if (result.error !== undefined) {
+        if (result.response.status === 401) {
+          expireSession()
+        }
         throw apiErrorFrom(result.response.status, result.error)
       }
       if (!result.response.ok) {

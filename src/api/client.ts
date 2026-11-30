@@ -53,13 +53,13 @@ function toEnvelope(value: unknown): ErrorEnvelope {
 
 const UNAUTHORIZED_EVENT = "warehouse:unauthorized"
 
-function expireSession(): void {
-  // Only a request that carried a token can "expire"; a failed login must keep
-  // its INVALID_CREDENTIALS message instead of looking like a lost session.
-  if (getToken()) {
-    clearToken()
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
-  }
+export function expireSession(): void {
+  // A failed login never reaches this: loginRequest throws straight away, so
+  // its INVALID_CREDENTIALS message survives. Clearing twice is harmless, and
+  // firing regardless of the stored token signs out a tab whose sibling tab
+  // has already cleared it.
+  clearToken()
+  window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
 }
 
 export function onUnauthorized(handler: () => void): () => void {
@@ -134,8 +134,30 @@ export async function loginRequest(
 
 let mapCache: { etag: string; data: MapResponse } | null = null
 
+/*
+ * Some hosts rebuild a 304 at the edge and drop its Access-Control-* headers.
+ * The browser then rejects the conditional request outright, so the first poll
+ * succeeds and every later one fails with a CORS error. When that happens the
+ * client stops sending If-None-Match for the rest of the session and polls
+ * unconditionally: a full 200 costs a few kilobytes, a failed poll costs the
+ * whole map.
+ */
+let conditionalRequests = true
+
 export function clearMapCache(): void {
   mapCache = null
+}
+
+async function requestMap(etag: string | null): Promise<Response> {
+  const headers = new Headers({ Accept: "application/json" })
+  const token = getToken()
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`)
+  }
+  if (etag !== null) {
+    headers.set("If-None-Match", etag)
+  }
+  return fetch(`${API_BASE_URL}/api/v1/warehouse/map/`, { headers })
 }
 
 /**
@@ -144,21 +166,29 @@ export function clearMapCache(): void {
  * poll is a full 200.
  */
 export async function fetchMap(): Promise<MapResponse> {
-  const headers = new Headers({ Accept: "application/json" })
-  const token = getToken()
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`)
-  }
-  if (mapCache) {
-    headers.set("If-None-Match", mapCache.etag)
+  const sentConditional = conditionalRequests && mapCache !== null
+  let response: Response
+
+  try {
+    response = await requestMap(sentConditional && mapCache ? mapCache.etag : null)
+  } catch (cause) {
+    if (!sentConditional) {
+      throw cause
+    }
+    // The conditional request never reached us: retry without the validator.
+    conditionalRequests = false
+    mapCache = null
+    response = await requestMap(null)
   }
 
-  const response = await fetch(`${API_BASE_URL}/api/v1/warehouse/map/`, {
-    headers,
-  })
-
-  if (response.status === 304 && mapCache) {
-    return mapCache.data
+  if (response.status === 304) {
+    if (mapCache) {
+      return mapCache.data
+    }
+    // A mutation cleared the cache while this poll was in flight, so there is
+    // no body to reuse; ask again unconditionally.
+    conditionalRequests = false
+    return fetchMap()
   }
   if (response.status === 401) {
     expireSession()

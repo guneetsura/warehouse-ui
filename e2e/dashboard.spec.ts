@@ -1,14 +1,22 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import { storageStateFor } from "./global-setup"
 
 test.use({ storageState: storageStateFor("admin") })
 
-async function statValue(page: import("@playwright/test").Page, label: string): Promise<string> {
-  const stat = page
-    .locator('section[aria-label="Current statistics"] > div')
-    .filter({ hasText: label })
-  return (await stat.locator("p.tabular-nums").innerText()).trim()
+/**
+ * Read a KPI number by its stable data-stat key. An occupied readout renders
+ * "11 / 24", so the first number is the numerator; a plain "13" also works.
+ */
+async function statNumber(page: Page, key: string): Promise<number> {
+  const value = page.locator(`[data-stat="${key}"]`)
+  await expect(value).toBeVisible()
+  const text = (await value.innerText()).trim()
+  const match = text.match(/\d+(?:\.\d+)?/)
+  if (!match) {
+    throw new Error(`No numeric value in [data-stat="${key}"]: ${JSON.stringify(text)}`)
+  }
+  return Number(match[0])
 }
 
 test("dashboard counts equal the map counts", async ({ page }) => {
@@ -21,14 +29,28 @@ test("dashboard counts equal the map counts", async ({ page }) => {
 
   await page.goto("/dashboard")
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
+  await expect(page.locator('section[aria-label="Current statistics"]')).toBeVisible()
 
-  const occupiedText = await statValue(page, "Occupied")
-  expect(Number(occupiedText.split("/")[0]?.trim())).toBe(occupiedOnMap)
-  expect(Number(await statValue(page, "Free cells"))).toBe(freeOnMap)
+  expect(await statNumber(page, "occupied")).toBe(occupiedOnMap)
+  expect(await statNumber(page, "free")).toBe(freeOnMap)
 
   const chart = page.locator("section").filter({ hasText: "Occupancy, last seven days" })
+  await expect(chart.getByText("Occupancy, last seven days", { exact: true })).toBeVisible()
   await expect(chart.getByText("Closing count per warehouse-local day; today is live.")).toBeVisible()
   await expect(chart.getByText("Occupied", { exact: true })).toBeVisible()
   await expect(chart.getByText("Free", { exact: true })).toBeVisible()
-  await expect(chart.locator(".recharts-line").first()).toBeVisible()
+
+  // The chart is a bar chart: the bars must actually paint, not just the axes.
+  const bars = chart.locator(".recharts-bar-rectangle")
+  await expect(bars.first()).toBeVisible()
+
+  // The live "today" bar uses the signal orange. Reading the painted fill lets
+  // either a hex value or the --accent token satisfy the check.
+  const orangeBars = await bars.evaluateAll((rectangles) =>
+    rectangles.filter((rectangle) => {
+      const shape = rectangle.querySelector("path, rect") ?? rectangle
+      return getComputedStyle(shape).fill.replace(/\s+/g, "") === "rgb(255,85,0)"
+    }).length,
+  )
+  expect(orangeBars).toBeGreaterThan(0)
 })

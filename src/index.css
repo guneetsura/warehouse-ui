@@ -1,126 +1,780 @@
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* Class-based dark mode: the boot script puts .dark on <html> before paint. */
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui neutral theme tokens (Tailwind 4, CSS variables). */
+/*
+ * ROBOWARE — tactile light-industrial HMI.
+ *
+ * A matte aluminium chassis (#F2F3F5) carrying white telemetry modules and one
+ * carbon command surface. Orange is a signal (marks, focus, live callouts),
+ * never decoration. Token values are pulled from the shared redesign contract
+ * and kept literal so contrast can be measured directly against them.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+
+  --background: #F2F3F5;
+  --background-raised: #F7F8FA;
+  --muted: #EEF1F5;
+  --card: #FFFFFF;
+  --foreground: #0F172A;
+  --muted-foreground: #5B6B80;
+  --muted-strong: #475569;
+  --border: #E2E5EB;
+  --border-subtle: #EEF1F5;
+  --border-strong: #CBD5E1;
+  --primary: #141619;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E8EBEF;
+  --secondary-foreground: #0F172A;
+  --accent: #FF5500;
+  --accent-foreground: #141619;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --ring: #B83A00;
+
+  --free-surface: #ECFDF5;
+  --free-border: #10B981;
+  --free-ink: #065F46;
+  --occupied-surface: #FEF2F2;
+  --occupied-border: #EF4444;
+  --occupied-ink: #991B1B;
+  --transfer-surface: #EFF6FF;
+  --transfer-border: #2563EB;
+  --transfer-ink: #1E40AF;
+  --chart-free: #DDE3EC;
+  --chart-track: #E2E8F0;
+  --chart-occupied: #181B20;
+  --chart-axis: #5B6B80;
+
+  /* Secondary state washes, kept as tokens so hover never assumes light. */
+  --free-hover: #DCFCE7;
+  --free-hover-border: #059669;
+  --occupied-hover: #FEE2E2;
+  --occupied-hover-border: #DC2626;
+  --transfer-hover: #DBEAFE;
+  --transfer-hover-border: #1D4ED8;
+  --transfer-hatch: rgb(37 99 235 / 0.08);
+
+  /* Physical surfaces. */
+  --panel-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  --cad-frame: #FBFCFD;
+  --grid-dot: #CBD5E1;
+  --console-bg: #141619;
+  --console-ink: #FFFFFF;
+  --console-muted: #94A3B8;
+  --console-border: rgb(255 255 255 / 0.16);
+  /* Signal ring for the three-second map flash, per theme. */
+  --flash: 255 85 0;
+
+  /* Also declared here because @theme inline does not emit the variables. */
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono:
+    'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
+    'Liberation Mono', monospace;
+
+  --radius: 10px;
+
+  /* Motion: one decelerating curve, short enough that E2E never waits on it. */
+  --ease-tactile: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Telemetry bars: a crisp deceleration that settles without overshoot. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-tap: 150ms;
+  --dur-enter: 180ms;
+  --dur-bar: 220ms;
+  /*
+   * Theme only: a symmetric ease and a longer window. A decelerating curve
+   * front-loads the swap so the page appears to flip, then crawls through a
+   * low-contrast tail; this one spends its time in the middle where the eye
+   * can follow it.
+   */
+  --ease-theme: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-theme: 240ms;
 }
 
+/*
+ * Night shift: the same hardware, unlit. The chassis drops to #090B0E and the
+ * plates lift to #12151B, but the robot signal stays orange: #FF5500 clears
+ * 5:1 on the dark floor, so the brand cue survives the shift. State surfaces
+ * and inks are retuned for AA, not flipped mechanically.
+ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+
+  --background: #090B0E;
+  --background-raised: #181C24;
+  --muted: #181C24;
+  --card: #12151B;
+  --foreground: #F8FAFC;
+  --muted-foreground: #A1AEBE;
+  --muted-strong: #CBD5E1;
+  --border: #262C38;
+  --border-subtle: #232936;
+  --border-strong: #3A4350;
+  --primary: #F8FAFC;
+  --primary-foreground: #090B0E;
+  --secondary: #20252E;
+  --secondary-foreground: #F8FAFC;
+  --accent: #FF5500;
+  --accent-foreground: #090B0E;
+  /* Light red ink on the dark plate, near-black ink on the light red fill. */
+  --destructive: #F87171;
+  --destructive-foreground: #090B0E;
+  --ring: #FF5500;
+
+  --free-surface: #071F18;
+  --free-border: #34D399;
+  --free-ink: #6EE7B7;
+  --free-hover: #0A2B22;
+  --free-hover-border: #6EE7B7;
+  --occupied-surface: #261013;
+  --occupied-border: #F87171;
+  --occupied-ink: #FCA5A5;
+  --occupied-hover: #33151A;
+  --occupied-hover-border: #FCA5A5;
+  --transfer-surface: #0C1830;
+  --transfer-border: #60A5FA;
+  --transfer-ink: #93C5FD;
+  --transfer-hover: #122140;
+  --transfer-hover-border: #93C5FD;
+  --transfer-hatch: rgb(96 165 250 / 0.12);
+
+  --chart-free: #2B3342;
+  --chart-track: #232936;
+  --chart-occupied: #CBD5E1;
+  --chart-axis: #94A3B8;
+  --panel-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+  --cad-frame: #0F1217;
+  --grid-dot: #262C38;
+  --console-bg: #0F1217;
+  --console-ink: #F8FAFC;
+  --console-muted: #A1AEBE;
+  --console-border: #333A46;
+  --flash: 255 85 0;
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono:
+    'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
+    'Liberation Mono', monospace;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background-raised: var(--background-raised);
+  --color-muted: var(--muted);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-strong: var(--muted-strong);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-free-surface: var(--free-surface);
+  --color-free-border: var(--free-border);
+  --color-free-ink: var(--free-ink);
+  --color-occupied-surface: var(--occupied-surface);
+  --color-occupied-border: var(--occupied-border);
+  --color-occupied-ink: var(--occupied-ink);
+  --color-transfer-surface: var(--transfer-surface);
+  --color-transfer-border: var(--transfer-border);
+  --color-transfer-ink: var(--transfer-ink);
+  --color-chart-free: var(--chart-free);
+  --color-signal: var(--accent);
+
+  /* Contract radius scale: 8 / 10 / 16 / 20 px. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
   }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+    min-height: 100dvh;
+  }
+
+  /* Signal orange at low alpha: selection is a mark, not a highlight wash. */
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--foreground);
+  }
+
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Telemetry module: a crisp white machined plate. */
+  .panel {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--panel-shadow);
+  }
+
+  /* Recessed sub-plate inside a module or on the chassis. */
+  .panel-inset {
+    background-color: var(--background-raised);
+    border: 1px solid var(--secondary);
+    border-radius: 10px;
+  }
+
+  .tech-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Same label, but legible on the #F2F3F5 chassis. */
+  .tech-label-strong {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-strong);
+  }
+
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  .readout-lg {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hairline key/value row. */
+  .tech-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .tech-row:last-child {
+    border-bottom-width: 0;
+  }
+
+  /* Engineering drawing plate: dot matrix, 16 px pitch. */
+  .cad-frame {
+    background-color: var(--cad-frame);
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: 0 0;
+  }
+
+  /*
+   * Map bay: a real <button>, stripped of browser chrome. State classes supply
+   * the surface, border and ink; feature code supplies the internal layout.
+   */
+  .cell {
+    appearance: none;
+    display: block;
+    width: 100%;
+    padding: 0.5rem;
+    border-width: 1px;
+    border-style: solid;
+    border-color: transparent;
+    border-radius: 10px;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--dur-tap) var(--ease-tactile),
+      border-color var(--dur-tap) var(--ease-tactile),
+      box-shadow var(--dur-tap) var(--ease-tactile),
+      transform var(--dur-tap) var(--ease-tactile);
+  }
+
+  .cell:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  /* Tactile press: the bay dips toward the floor, it does not move. */
+  .cell:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .cell:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .cell-free {
+    background-color: var(--free-surface);
+    border-color: var(--free-border);
+    color: var(--free-ink);
+  }
+
+  .cell-free:hover:not(:disabled) {
+    background-color: var(--free-hover);
+    border-color: var(--free-hover-border);
+  }
+
+  .cell-occupied {
+    background-color: var(--occupied-surface);
+    border-color: var(--occupied-border);
+    color: var(--occupied-ink);
+  }
+
+  .cell-occupied:hover:not(:disabled) {
+    background-color: var(--occupied-hover);
+    border-color: var(--occupied-hover-border);
+  }
+
+  .cell-transfer {
+    background-color: var(--transfer-surface);
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--transfer-hatch) 0 1px,
+      transparent 1px 9px
+    );
+    border-width: 1.5px;
+    border-style: dashed;
+    border-color: var(--transfer-border);
+    color: var(--transfer-ink);
+  }
+
+  .cell-transfer:hover:not(:disabled) {
+    background-color: var(--transfer-hover);
+    border-color: var(--transfer-hover-border);
+  }
+
+  .cell-selected {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Keyboard focus keeps the orange signal even on a selected cell. */
+  .cell-selected:focus-visible {
+    outline-color: var(--ring);
+  }
+
+  /* Behaviour adds this class for 3 s after a load or unload. */
+  .cell-flash {
+    animation: cell-flash 3s ease-out;
+  }
+
+  /*
+   * Motion contract. Everything below composites transform/opacity only, so a
+   * press or a route change never reflows the grid, and nothing runs longer
+   * than 220 ms except the deliberate 3 s confirmation ring.
+   */
+  .press {
+    transition:
+      transform var(--dur-tap) var(--ease-tactile),
+      background-color var(--dur-tap) var(--ease-tactile),
+      border-color var(--dur-tap) var(--ease-tactile),
+      color var(--dur-tap) var(--ease-tactile),
+      box-shadow var(--dur-tap) var(--ease-tactile),
+      opacity var(--dur-tap) var(--ease-tactile);
+  }
+
+  .press:active:not(:disabled):not([aria-disabled='true']) {
+    transform: scale(0.985);
+  }
+
+  /* Route change, dialog, bottom sheet, inspector swap: fade and rise 4 px. */
+  .enter-rise {
+    animation: enter-rise var(--dur-enter) var(--ease-tactile) both;
+  }
+
+  /* The sheet rises 12 px because it enters from the bottom edge. */
+  .enter-sheet {
+    animation: enter-sheet var(--dur-enter) var(--ease-tactile) both;
+  }
+
+  .enter-fade {
+    animation: enter-fade 140ms var(--ease-tactile) both;
+  }
+
+  /* Battery cells fill in sequence; --seg-index staggers them by 14 ms. */
+  .seg-in {
+    animation: seg-in var(--dur-bar) var(--ease-glide) both;
+    animation-delay: calc(var(--seg-index, 0) * 14ms);
+  }
+
+  /* KPI bar grows from its left edge; the width stays the real percentage. */
+  .bar-grow {
+    transform-origin: left center;
+    animation: bar-grow var(--dur-bar) var(--ease-glide) both;
+  }
+
+  /* A stacked column rises as one: both segments share the index delay. */
+  .bar-col {
+    animation: bar-col-in var(--dur-bar) var(--ease-glide) both;
+    animation-delay: calc(var(--bar-index, 0) * 26ms);
+  }
+
+  /* Indeterminate route/auth bar: a 40% band crossing the header edge. */
+  .loading-sweep {
+    animation: loading-sweep 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: var(--free-border);
+    animation: live-pulse 2.8s ease-out infinite;
+  }
+
+  .carbon {
+    background-color: var(--console-bg);
+    color: var(--console-ink);
+    border-color: var(--console-border);
+  }
+
+  /*
+   * The neutral surface sits in :where() so a state class can recolour the
+   * chip: .cell-free/.cell-occupied/.cell-transfer have the same specificity as
+   * .chip, and without this a legend chip stayed grey.
+   */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding-inline: 8px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 9999px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  :where(.chip) {
+    border-color: var(--border-strong);
+    background-color: var(--card);
+    color: var(--muted-strong);
+  }
+
+  /* Section label alias (spec name). */
+  .section-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Tabular numerals for coords / pallet / barcode / qty / dwell / rev / battery. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  /* CAD dot-matrix backdrop, 16 px pitch. */
+  .dot-grid {
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: 0 0;
+  }
+
+  /* Diagonal hatch used on the A1 transfer bay. */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--transfer-hatch) 0 1px,
+      transparent 1px 9px
+    );
+  }
+
+  /* 1 px hardware badge for initials and round icon slots. */
+  .hardware-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 9999px;
+    background-color: var(--card);
+    color: var(--muted-strong);
+  }
+
+  .ruler-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  /* Visually hidden until focused, then a proper skip target. */
+  .skip-link {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed;
+    top: 12px;
+    left: 16px;
+    z-index: 60;
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    align-items: center;
+    margin: 0;
+    padding: 8px 14px;
+    overflow: visible;
+    clip: auto;
+    border: 1px solid var(--primary);
+    border-radius: 10px;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgb(16 185 129 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0);
+  }
+}
+
+@keyframes cell-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--flash) / 0.7);
+  }
+  55% {
+    box-shadow: 0 0 0 6px rgb(var(--flash) / 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--flash) / 0);
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes enter-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes seg-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes bar-col-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loading-sweep {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+/*
+ * Theme cross-fade. The class lives for 300 ms and is only added on click, so
+ * the boot paint stays instant and nothing inherits a transition afterwards.
+ * It sits in the base layer, below components and utilities, so any element
+ * that already animates itself keeps its own timing: the switch thumb still
+ * slides on translate while the chassis behind it fades.
+ */
+@layer base {
+  :where(html.theme-transitioning),
+  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition])),
+  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition]))::before,
+  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition]))::after {
+    transition:
+      background-color var(--dur-theme) var(--ease-theme),
+      border-color var(--dur-theme) var(--ease-theme),
+      color var(--dur-theme) var(--ease-theme),
+      fill var(--dur-theme) var(--ease-theme),
+      stroke var(--dur-theme) var(--ease-theme);
+  }
+}
+
+/*
+ * Reduced motion: no travel, no stagger, no press dip. State stays readable -
+ * the confirmation ring keeps a static halo and the bars keep their width.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .live-dot {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(16 185 129 / 0.18);
+  }
+
+  .cell,
+  .press {
+    transition: none;
+  }
+
+  .cell:active:not(:disabled),
+  .press:active:not(:disabled):not([aria-disabled='true']) {
+    transform: none;
+  }
+
+  .enter-rise,
+  .enter-sheet,
+  .enter-fade,
+  .seg-in,
+  .bar-grow,
+  .bar-col {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Still a visible "busy" band, just no travel. */
+  .loading-sweep {
+    width: 100%;
+    animation: none;
+    transform: none;
+    opacity: 0.9;
+  }
+
+  /* The toggle skips the class when motion is reduced; this is the belt. */
+  html.theme-transitioning * {
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Keep the ring legible without animating it. */
+  .cell-flash {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(var(--flash) / 0.5);
   }
 }

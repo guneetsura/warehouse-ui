@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import type { ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -12,17 +12,7 @@ import {
   storeToken,
   type SessionUser,
 } from "@/api/client"
-
-type Status = "loading" | "anonymous" | "authenticated"
-
-type Session = {
-  status: Status
-  user: SessionUser | null
-  login: (username: string, password: string) => Promise<SessionUser>
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<Session | null>(null)
+import { AuthContext, type Session, type Status } from "@/features/auth/session"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -39,33 +29,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    let timer: number | undefined
     if (!getToken()) {
       // No token: the initial state is already "anonymous", so nothing to do.
       return
     }
-    api
-      .GET("/api/v1/auth/me/")
-      .then(({ data, error }) => {
-        if (!active) {
-          return
-        }
-        if (data) {
-          setUser(data)
-          setStatus("authenticated")
-          return
-        }
-        if (error) {
-          // The token is stale, revoked or the user was deactivated.
-          forget()
-        }
-      })
-      .catch(() => {
-        if (active) {
-          forget()
-        }
-      })
+
+    // A rejected fetch here is usually a sleeping free-tier server, not a
+    // revoked token: retry, and only forget when the API answers 401/403.
+    const tryOnce = async (attempt: number) => {
+      let data: SessionUser | undefined
+      let httpStatus: number | undefined
+      try {
+        const result = await api.GET("/api/v1/auth/me/")
+        data = result.data as SessionUser | undefined
+        httpStatus = result.response.status
+      } catch {
+        httpStatus = undefined
+      }
+      if (!active) {
+        return
+      }
+      if (data) {
+        setUser(data)
+        setStatus("authenticated")
+        return
+      }
+      if (httpStatus === 401 || httpStatus === 403) {
+        forget()
+        return
+      }
+      if (attempt < 2) {
+        timer = window.setTimeout(() => void tryOnce(attempt + 1), 800 * (attempt + 1))
+        return
+      }
+      // Still unreachable. Keep the token so a reload can finish the job, and
+      // show the login screen, which carries the "Waking the server" state.
+      setStatus("anonymous")
+    }
+
+    void tryOnce(0)
     return () => {
       active = false
+      if (timer !== undefined) {
+        window.clearTimeout(timer)
+      }
     }
   }, [forget])
 
@@ -100,10 +108,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth(): Session {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider")
-  }
-  return context
-}

@@ -5,6 +5,22 @@ export function formatDateTime(iso: string): string {
   })
 }
 
+/** Compact ledger stamp: "Nov 30, 19:35", fixed to en-US for a stable table. */
+export function formatLedgerTimestamp(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) {
+    return "—"
+  }
+  const month = date.toLocaleDateString("en-US", { month: "short" })
+  const day = String(date.getDate()).padStart(2, "0")
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+  return `${month} ${day}, ${time}`
+}
+
 export function formatDay(isoDate: string): string {
   return new Date(`${isoDate}T00:00:00`).toLocaleDateString(undefined, {
     day: "2-digit",

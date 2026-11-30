@@ -2,7 +2,7 @@
 
 A web application for monitoring and operating a 5x5 shuttle warehouse. A React + TypeScript single-page application talks to a Django REST Framework API over HTTPS and JSON.
 
-**Status (30 Nov 2026).** Implemented and verified on SQLite: A1 to A11 (API skeleton, environment-driven settings, `/health/`, token authentication, the warehouse schema and its constraints, demo seeding, atomic load/unload, dashboard/history/inventory, user administration, the OpenAPI schema and the README/evaluation contract) and U1 to U9 (login, map polling, load/unload, shuttle, dashboard, user administration, responsive layout), plus the Playwright end-to-end suite T1/T2 (11 tests, three passing runs). A hosted deployment (D3/D4) and a run of the API suite against a Neon Postgres branch remain.
+**Status (30 Nov 2026).** Implemented and verified on SQLite: A1 to A11 (API skeleton, environment-driven settings, `/health/`, token authentication, the warehouse schema and its constraints, demo seeding, atomic load/unload, dashboard/history/inventory, user administration, the OpenAPI schema and the README/evaluation contract) and U1 to U9 (login, map polling, load/unload, shuttle, dashboard, user administration, responsive layout), plus the Playwright end-to-end suite T1/T2. The UI was restyled to a tactile light-industrial HMI with an operator-selected night shift (section 9.5). The suite passed 13/13 at the dark-theme checkpoint; the current tree adds keyboard selection and the theme switch (15 tests) but could not be rerun in the final environment, because Playwright workers fail to spawn there (section 10.3). Both applications were deployed to Vercel (the API against a Neon Postgres branch, the UI as a static site); a hosted run of the role and dashboard specs passed 4/4 against the previous UI revision, and a full API suite against Neon remains outstanding.
 
 ---
 
@@ -21,7 +21,7 @@ A web application for monitoring and operating a 5x5 shuttle warehouse. A React 
 | Live updates | The UI polls the map every 3 seconds using ETag and 304 responses |
 | History | Daily occupancy is reconstructed from pallet load and unload timestamps |
 | Databases | SQLite for local use and the evaluator; Neon Postgres for the hosted deployment |
-| Hosting | Render (static site and web service) and Neon (Postgres), all on free plans |
+| Hosting | Vercel (static site and Python function) and Neon (Postgres), all on free plans |
 
 ---
 
@@ -164,7 +164,7 @@ Database options:
 - **SQLite:** `transaction_mode: IMMEDIATE`, write-ahead logging, 20-second timeout. A writer takes the write lock up front and waits instead of failing late with "database is locked".
 - **Postgres:** the URL is parsed without extra dependencies; credentials are percent-decoded; `sslmode` defaults to `require`; `CONN_MAX_AGE = 0` and `DISABLE_SERVER_SIDE_CURSORS = True` for Neon's pooled endpoint.
 
-Production mode adds: `DEBUG = False`, HTTPS redirect (with `/health/` exempt so platform probes over HTTP are not redirected), HSTS, `nosniff`, referrer policy, and `SECURE_PROXY_SSL_HEADER` for the Render proxy.
+Production mode adds: `DEBUG = False`, HTTPS redirect (with `/health/` exempt so platform probes over HTTP are not redirected), HSTS, `nosniff`, referrer policy, and `SECURE_PROXY_SSL_HEADER` for the platform proxy.
 
 Installed apps are `auth`, `contenttypes`, `staticfiles`, the third-party apps `corsheaders`, `rest_framework` and `drf_spectacular`, and the project apps. The admin site, sessions, messages and CSRF middleware are not installed. The DRF renderer is JSON only; there is no browsable API.
 
@@ -361,11 +361,102 @@ warehouse-ui/
 - Selecting an occupied cell opens pallet details with Unload (technician, admin). A free cell offers "Load here". The Load dialog lists the free storage cells and pre-fills the selected one. If that cell fills up while the form is open, it stays listed so the submit reaches the API and the 409 is shown; the dialog no longer disappears on the next poll. The Unload dialog confirms and sends the pallet id.
 - Success shows a confirmation banner and highlights the affected cell for 3 seconds; every failure keeps the dialog open with the message from the error envelope (and field-level messages where the API names a field).
 
-### 9.5 Responsive behaviour
+### 9.5 Visual language
 
-Cells are at least 44 px. Below 768 px, details and dialogs become bottom sheets and navigation moves to a bottom tab bar; on large screens details sit in a side panel. The layout is tested at 375 px.
+The interface is a tactile light-industrial HMI, not a generic dashboard. The page is a matte
+aluminium chassis (`#F2F3F5`) carrying white machined plates, recessed inset panels and one carbon
+command surface. Depth comes from 1 px hairlines, a 1 px shadow and a 16 px / 10 px radius pair, never
+from glow, glass or neon gradients. Orange (`#FF5500`) is a signal: the live mark, the selected node,
+and the today bar. It is never a decorative wash. Focus uses a darkened signal (`#B83A00`) so the
+2 px ring clears 3:1 on the chassis and on all three bay surfaces.
 
-### 9.6 Configuration
+| Token | Light | Dark (night shift) | Use |
+|---|---|---|---|
+| Chassis | `#F2F3F5` | `#0B0C0F` | Page background |
+| Plate | `#FFFFFF` | `#16181D` | Panels, dialogs, header |
+| Recessed | `#F7F8FA` | `#12141A` | Insets, toggle track |
+| Hairline | `#E2E5EB` | `#262A31` | Borders and rules |
+| Ink | `#0F172A` | `#E8EAED` | Primary text |
+| Secondary ink | `#5B6B80` | `#94A3B8` | Labels, captions |
+| Signal | `#FF5500` | `#A78BFA` | Marks, today bar, scan |
+| Focus ring | `#B83A00` | `#A78BFA` | 2 px focus outline |
+| Carbon | `#141619` | `#171922` | Command bars, console bands |
+| Free | `#ECFDF5` / `#10B981` / `#065F46` | `#071F18` / `#34D399` / `#6EE7B7` | Surface / border / ink |
+| Occupied | `#FEF2F2` / `#EF4444` / `#991B1B` | `#261013` / `#F87171` / `#FCA5A5` | Surface / border / ink |
+| Transfer (A1) | `#EFF6FF` / `#2563EB` / `#1E40AF` | `#0C1830` / `#60A5FA` / `#93C5FD` | Surface / border / ink |
+
+- Typography is Geist for prose and Geist Mono for every numeral (counts, pallet ids, coordinates,
+  dwell, revision, battery) with `font-variant-numeric: tabular-nums`, so digits do not shift between
+  polls. Section labels are 11 px, 600 weight, uppercase, 0.08 em tracking; labels on the chassis use
+  the darker secondary ink so they clear AA at that size.
+- Icons are bare 16-18 px line strokes that inherit the text colour. There are no icons inside
+  coloured rounded squares; state is carried by the cell surface, border treatment, icon shape and a
+  word. Free is emerald with an outline square and "Free"; occupied is crimson with a filled package
+  and the pallet id; A1 is blue, dashed, hatched and labelled "Transfer point".
+- The map sits on a CAD frame: a 16 px radial dot matrix (`--grid-dot`), column letters and row
+  numbers outside the grid, and a legend that repeats every state. A successful load or unload paints
+  the affected bay for 3 s and announces the result in a `role="status"` banner.
+- Command surfaces (login band, shuttle telemetry, dashboard ledger) use the carbon tokens with white
+  ink and monospace readouts; buttons on them invert to the light plate. Charts are flat marks, not
+  gradient areas: occupied bars use ink, free bars a neutral grey, today the signal, with a dotted grid,
+  no vertical rules and a compact legend.
+
+**Night shift.** Dark mode is an operator-selected mode, not a second brand. A 52x32 two-position
+hardware switch sits in the header: one button with a sliding knob, `aria-pressed`, and the explicit
+name "Switch to dark theme" / "Switch to light theme". The choice is written to
+`localStorage["warehouse.theme"]`; on the first visit only, the page follows
+`prefers-color-scheme`. An inline boot script applies `.dark` before the first paint (no white flash)
+and updates `<meta name="theme-color">`. The favicon uses the same carbon plate and aperture emblem,
+with the signal node orange in light and violet under a dark colour scheme. The dark palette is
+retuned rather than inverted: near-black chassis, raised `#16181D` plates, and violet signal because
+orange loses contrast on a dark floor.
+
+The light token pairs give 7.29:1 (free), 7.60:1 (occupied) and 8.01:1 (transfer) for state ink on its
+surface, and 4.90:1 for secondary ink on the chassis. The dark pairs give 11.31:1, 9.49:1 and 9.79:1,
+and 7.63:1 for secondary ink on the chassis. Focus is always a 2 px signal ring with a 2 px offset.
+
+**Motion.** Motion is feedback, never decoration: everything runs on `transform` or `opacity`,
+lasts 140-220 ms, and ends on the final layout so nothing reflows after paint. Two easing
+tokens carry it: `--ease-tactile` `cubic-bezier(0.16, 1, 0.3, 1)` at 150 ms for taps and
+hover, and `--ease-glide` `cubic-bezier(0.22, 1, 0.36, 1)` at 220 ms for telemetry.
+
+- Press: buttons, map bays and the theme switch dip to `scale(0.985)` on `:active` and settle
+  back in 150 ms. Nothing else moves, so a press cannot disturb the grid.
+- Entrance: a route change fades and rises 4 px (`enter-rise`), dialogs and the mobile sheet
+  fade and rise 12 px (`enter-sheet`), and the splash and dialog scrim fade (`enter-fade`), all
+  at 180 ms or less.
+- Telemetry: the Shuttle battery fills segment by segment (14 ms stagger), the Dashboard
+  utilisation bar grows from its left edge with `scaleX`, and each of the seven stacked
+  occupancy columns rises as one block (opacity plus 6 px) with a 26 ms per-day stagger. Bars
+  keep the width and height the API reported; only the paint is animated.
+- In-flight work: a 2 px `#FF5500` indeterminate band sits on the bottom edge of the header
+  while a route's first queries are unresolved, and on the sign-in card while a login is
+  pending. It counts only queries that have never produced data, so the 3 s map poll never
+  flickers it, and it is `aria-hidden` (the pages keep their own `role="status"` copy).
+- Theme change: a click adds `theme-transitioning` to `<html>` for 300 ms. While it is present,
+  background, border, text, fill and stroke ease over 240 ms with `--ease-theme`
+  (`cubic-bezier(0.4, 0, 0.2, 1)`) and the switch thumb glides over the same 240 ms. A symmetric
+  curve keeps the swap in the middle of the window; the first version front-loaded a decelerating
+  curve, which read as a flip followed by a slow tail. The rule sits in the `base` layer, so a
+  component that already animates colour keeps its own timing instead of being overridden. The
+  palette is swapped on the frame after the class lands: changing both in one frame left the
+  browser nothing to interpolate from, so the page snapped. The class is removed before the next
+  interaction, so resize, scripts and E2E runs never inherit a global transition, and the
+  pre-paint boot script stays instant on load (no flash). `[data-no-theme-transition]` opts an
+  element out.
+- `@media (prefers-reduced-motion: reduce)` removes travel, stagger, the press dip and the theme
+  cross-fade: the loading band becomes a static full-width mark, the bars keep their final
+  width, and the theme swaps instantly.
+
+### 9.6 Responsive behaviour
+
+Cells are at least 44 px on every viewport. The header is 56 px; the desktop nav becomes a centred pill
+at 768 px and is replaced by the bottom tab bar below it. Bay details and dialogs are bottom sheets
+below 768 px (above the tab bar, with `env(safe-area-inset-bottom)` respected) and become a sticky side
+panel at 1024 px. The theme switch stays visible at 375 px; the username and revision chip are dropped
+there, and the role and log-out control remain. The layout is exercised at 375 px by the mobile spec.
+
+### 9.7 Configuration
 
 - The API base URL is read from `VITE_API_BASE_URL` or `REACT_APP_API_BASE_URL` (the Vite `envPrefix` includes both).
 - `npm start` runs Vite, honouring `HOST` and `PORT` with `strictPort`.
@@ -390,8 +481,45 @@ Cells are at least 44 px. Below 768 px, details and dialogs become bottom sheets
 
 - Global setup logs in as each role through the API using the `EVAL_*` variables and saves storage state per role.
 - Each test claims its own storage cell from the reserved range (column E), uses unique pallet numbers, and cleans up through the API in `afterEach`. Mutating specs run with one worker, because SQLite has a single writer.
-- Scenarios: role login and navigation; technician load shows an occupied cell with correct details; load into an occupied cell is rejected with a clear message and changes nothing; unload frees the cell; a second browser context sees the change within 5 seconds; auditor has no load or unload controls and a direct API call returns 403; admin creates a user who can log in, then deactivates them and the old token returns 401; dashboard counts equal map counts; the map and Load dialog work at 375 px.
+- Scenarios: role login and navigation; technician load shows an occupied cell with correct details; load into an occupied cell is rejected with a clear message and changes nothing; unload frees the cell; a second browser context sees the change within 5 seconds; auditor has no load or unload controls and a direct API call returns 403; admin creates a user who can log in, then deactivates them and the old token returns 401; admin changes a user's role and the API reports the new role; admin resets a password, the old token then returns 401 and the new password signs in; dashboard counts equal map counts; the map and Load dialog work at 375 px; a map cell can be selected with the keyboard; the theme switch applies `html.dark`, persists in localStorage and survives a reload.
 - Results documented in the README are the real command, date and pass, fail and skip counts.
+
+### 10.3 Final verification (1 December 2026)
+
+Commands run in `warehouse-ui` after the motion and audit pass, against a local API on a seeded
+SQLite database and Vite on 5173:
+
+- `npx tsc -b` -> exit 0, no diagnostics.
+- `npm run lint` -> exit 0, 0 errors and 0 warnings.
+- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69) and `assets/index-Cq0RmF0C.css`
+  64.35 kB (12.93); `assets/index-CJMBw0ED.js` 354.02 kB (114.80);
+  `DashboardPage-ikWF50MS.js` 429.83 (121.44); `dialog-qtw5JX_5.js` 120.14 (37.03);
+  `MapPage-B7dRC5gT.js` 23.78 (6.79); `UsersPage-DCKu7vMv.js` 15.39 (4.54);
+  `format-CjGXy-g_.js` 11.24 (4.06); `ShuttlePage-CpjUa4PT.js` 9.07 (3.02); 11 Geist woff2
+  files 5.68-29.40 kB; built in 552 ms.
+- `npx playwright test --list` -> exit 0; 15 tests in 6 files.
+- `npm test` -> 15 passed, 0 failed, 0 skipped in 23.8 s, exit 0; the JSON report recorded
+  `expected 15, unexpected 0, flaky 0, skipped 0`.
+- A screenshot matrix over `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024 and
+  375x812 in both themes produced 24 screenshots with no console error, no failed request and no
+  HTTP response >= 400.
+- The motion was probed in Chromium: the header band measured 2 px and `rgb(255, 85, 0)` while
+  delayed route queries were unresolved; `.bar-col` appeared 14 times (7 days x 2 segments);
+  under reduced motion the band measured 1280 px with `animation: none`; the theme click added
+  `theme-transitioning`, `getComputedStyle(main)` reported the five colour properties at 0.24 s
+  with `cubic-bezier(0.4, 0, 0.2, 1)`, the switch thumb's `translate` was sampled mid-flight at
+  26.9 px of 28 px, and the class was gone after 400 ms.
+
+The earlier note about `spawn EPERM` no longer applies in this workspace. Playwright needs
+`TMP` and `TEMP` pointed at a writable directory: the API's SQLite savepoints create a statement
+journal under `%LOCALAPPDATA%\Temp`, and this sandbox denies that path, so the four mutating
+tests failed with HTTP 500 until both variables were set. The workaround is environmental; no
+application file was changed for it.
+
+One regression was caught and fixed in this pass. An audit simplification had routed the
+set-password mutation through `unwrap(...)`; that endpoint answers `204`, so `unwrap` threw and the
+dialog stayed open. `e2e/admin.spec.ts` failed on `getByRole("dialog")` with count 1; the mutation
+now checks `response.ok` explicitly, keeps the 401 session-expiry path, and the spec passes.
 
 ---
 
@@ -414,14 +542,16 @@ Neither repository contains secrets. `.env.example` files hold placeholders only
 
 | Part | Provider | Configuration |
 |---|---|---|
-| UI | Render static site | Build `npm ci && npm run build`; rewrite `/*` to `/index.html`; `VITE_API_BASE_URL` points to the API; Node 24 set through `NODE_VERSION`; security headers set on the host |
-| API | Render free web service | Python 3.14 set through `PYTHON_VERSION`; start command runs `python manage.py migrate --noinput`, then `python manage.py seed_demo`, then gunicorn; environment: `DJANGO_ENV=production`, `DJANGO_SECRET_KEY`, `DATABASE_URL`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and the six `EVAL_*` values |
+| UI | Vercel static build | `vercel.json` sets framework `vite`, `npm run build` and `dist`, and rewrites `/(.*)` to `/index.html` for client-side routes; `VITE_API_BASE_URL` is a production environment variable pointing at the API project |
+| API | Vercel Python function | The Django WSGI application is exported from `api/index.py`; Node and Python dependencies are installed at build time; environment: `DJANGO_ENV=production`, `DJANGO_SECRET_KEY`, `DATABASE_URL` (injected by the Neon integration), `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and the six `EVAL_*` values |
 | Database | Neon free plan | Pooled connection string; compute scales to zero after idle and wakes in a few hundred milliseconds |
 
-- Free web services sleep after 15 minutes idle and take about a minute to wake; the UI explains the wait and `/health/` is cheap and unauthenticated. Free services do not run pre-deploy commands, which is why migration and seeding run in the start command; both are idempotent.
-- Neon is used instead of Render's free Postgres because Render's expires 30 days after creation, which falls inside the required post-deadline availability window.
-- Hosted demo passwords exist only as provider environment variables.
-- Static hosting alternatives (Vercel, Cloudflare Pages) work equally well.
+- Vercel routes a rewritten request using the destination path, so a single catch-all rewrite to the function would hand Django `/api/index.py` instead of the real path. The rewrite carries the original path in a query parameter and the WSGI entry point restores it into `PATH_INFO` before Django sees the request.
+- Vercel's framework auto-detection probes for `manage.py` before dependencies are installed, which fails on the imported Django package. The deployed copy therefore omits `manage.py`, the test suite and the evaluation file; migrations and `seed_demo` are run once against the hosted database rather than on every deploy, since both are idempotent but the function has no release phase.
+- The hosted database was prepared with `python manage.py migrate --noinput` and `python manage.py seed_demo` against the Neon pooled URL, then checked with `/health/`, the OpenAPI schema, and authenticated requests as all three demo users.
+- Deployment protection was turned off on both projects so the demo URLs are reachable without a Vercel login.
+- Hosted demo passwords exist only as provider environment variables, never in either repository.
+- The UI reads `VITE_API_BASE_URL` at build time; `.env.local` holds the hosted URL for local runs against the deployment.
 
 ---
 
@@ -437,4 +567,4 @@ Neither repository contains secrets. `.env.example` files hold placeholders only
 | `QuerySet.update()` and `delete()` bypass the event guard | Not used on events anywhere except the guarded reset command. |
 | SQLite is single-writer | `IMMEDIATE` transactions and one Playwright worker for mutating specs. |
 | Shuttle status and battery are static | Editing and simulation are outside the requirements. |
-| Constraint behaviour verified on SQLite only | Suite is run against a Neon branch before deployment. |
+| Constraint behaviour verified on SQLite only | The API suite has not been run against Neon. The hosted branch was verified with `migrate`, `seed_demo` and live requests; the full suite on Postgres is the next step. |

@@ -1,8 +1,12 @@
+import { cloneElement, isValidElement, useId } from "react"
 import type { ComponentProps, ReactNode } from "react"
+import { CircleAlert } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 
+/* White control plate: mono data, 10 px corners, orange focus signal. */
 export const controlClass =
-  "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+  "h-11 w-full rounded-[10px] border border-border bg-card px-3 font-mono text-sm text-foreground outline-none transition-[border-color,background-color] duration-150 placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-background-raised disabled:opacity-60 aria-invalid:border-destructive"
 
 export function TextInput({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(controlClass, className)} {...props} />
@@ -29,15 +33,36 @@ export function Field({
   hint?: string
   children: ReactNode
 }) {
+  const reactId = useId()
+  const hintId = `${htmlFor}-hint-${reactId}`
+  const errorId = `${htmlFor}-error-${reactId}`
+  const describedBy = error ? errorId : hint ? hintId : undefined
+
+  // Attach the visible error/hint to the control even when the caller only
+  // supplied plain children. Server field errors then reach screen readers.
+  let control = children
+  if (isValidElement<{ "aria-describedby"?: string; "aria-invalid"?: boolean | "true" | "false" }>(children)) {
+    const existing = children.props["aria-describedby"]
+    const ids = [existing, describedBy].filter(Boolean).join(" ")
+    control = cloneElement(children, {
+      "aria-describedby": ids || undefined,
+      "aria-invalid": error ? true : children.props["aria-invalid"],
+    })
+  }
+
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-medium">
+      <label htmlFor={htmlFor} className="tech-label block">
         {label}
       </label>
-      {children}
-      {hint && !error ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {control}
+      {hint && !error ? (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
           {error}
         </p>
       ) : null}
@@ -52,9 +77,10 @@ export function ErrorBanner({ message }: { message: string | null }) {
   return (
     <div
       role="alert"
-      className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      className="flex items-start gap-2 rounded-[10px] border border-occupied-border bg-occupied-surface px-3 py-2 text-sm text-occupied-ink"
     >
-      {message}
+      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
     </div>
   )
 }

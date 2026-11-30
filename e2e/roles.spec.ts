@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { storageStateFor } from "./global-setup"
+
 type Role = "admin" | "auditor" | "technician"
 
 const ROLE_USER = {
@@ -58,5 +60,47 @@ test.describe("role login and navigation", () => {
 
     await page.goto("/dashboard")
     await expect(page.getByRole("heading", { name: "Warehouse floor" })).toBeVisible()
+  })
+})
+
+test.describe("theme switch", () => {
+  // The role-login tests above sign in through the UI; this describe only
+  // borrows the admin token so it can start on the map directly. Pin the
+  // emulated OS scheme so "first visit" does not depend on the host machine.
+  test.use({ storageState: storageStateFor("admin"), colorScheme: "light" })
+
+  test("the shell theme toggles and the choice survives a reload", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.getByRole("heading", { name: "Warehouse floor" })).toBeVisible()
+    await expect(page.locator('section[aria-label="Warehouse map"]')).toBeVisible()
+
+    const html = page.locator("html")
+    const darkClass = /(?:^|\s)dark(?:\s|$)/
+    const fitsViewport = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      )
+
+    // A fresh context has no saved theme, so the shell starts light.
+    await expect(html).not.toHaveClass(darkClass)
+
+    await page.getByRole("button", { name: "Switch to dark theme" }).click()
+    await expect(html).toHaveClass(darkClass)
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("warehouse.theme")))
+      .toBe("dark")
+    await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible()
+    expect(await fitsViewport()).toBe(true)
+
+    await page.reload()
+    await expect(html).toHaveClass(darkClass)
+    await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible()
+
+    await page.getByRole("button", { name: "Switch to light theme" }).click()
+    await expect(html).not.toHaveClass(darkClass)
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("warehouse.theme")))
+      .toBe("light")
+    expect(await fitsViewport()).toBe(true)
   })
 })

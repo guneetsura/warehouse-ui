@@ -104,6 +104,40 @@ export async function releaseCell(token: string, location: string): Promise<void
   }
 }
 
+type AdminUserRow = { id: number; username: string; role: string; is_active: boolean }
+
+/** Look a user up by username with an admin token; null when it does not exist. */
+export async function findUser(
+  token: string,
+  username: string,
+): Promise<AdminUserRow | null> {
+  const result = await request(
+    `/api/v1/users/?search=${encodeURIComponent(username)}&page_size=50`,
+    token,
+  )
+  if (result.status !== 200) {
+    throw new Error(`User lookup failed with HTTP ${result.status}`)
+  }
+  const rows = (result.body as { results: AdminUserRow[] }).results
+  return rows.find((row) => row.username === username) ?? null
+}
+
+/** Remove access for a synthetic test account without going through the UI. */
+export async function deactivateUser(token: string, username: string): Promise<boolean> {
+  const user = await findUser(token, username)
+  if (!user) {
+    return true
+  }
+  if (!user.is_active) {
+    return true
+  }
+  const result = await request(`/api/v1/users/${user.id}/`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ is_active: false }),
+  })
+  return result.status === 200
+}
+
 export function uniquePallet(label: string): string {
   // The API stores pallet numbers uppercased, so generate them that way and the
   // same string can be used in assertions.
