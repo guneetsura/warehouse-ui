@@ -2,7 +2,7 @@
 
 A web application for monitoring and operating a 5x5 shuttle warehouse. A React + TypeScript single-page application talks to a Django REST Framework API over HTTPS and JSON.
 
-**Status (30 Nov 2026).** Implemented and verified on SQLite: A1 to A11 (API skeleton, environment-driven settings, `/health/`, token authentication, the warehouse schema and its constraints, demo seeding, atomic load/unload, dashboard/history/inventory, user administration, the OpenAPI schema and the README/evaluation contract) and U1 to U9 (login, map polling, load/unload, shuttle, dashboard, user administration, responsive layout), plus the Playwright end-to-end suite T1/T2. The UI was restyled to a tactile light-industrial HMI with an operator-selected night shift (section 9.5). The suite passed 13/13 at the dark-theme checkpoint; the current tree adds keyboard selection and the theme switch (15 tests) but could not be rerun in the final environment, because Playwright workers fail to spawn there (section 10.3). Both applications were deployed to Vercel (the API against a Neon Postgres branch, the UI as a static site); a hosted run of the role and dashboard specs passed 4/4 against the previous UI revision, and a full API suite against Neon remains outstanding.
+**Status (1 Dec 2026).** Implemented: the API (A1–A11), the UI (U1–U9) and the Playwright suite (15 tests in 6 files). The suite passed 15/15 locally on SQLite; a hosted run of the read-only role and dashboard specs passed 5/5 against the deployed pair. The API's pytest suite has been run on SQLite only; the Neon Postgres branch was verified with migrate, seed_demo and live requests.
 
 ---
 
@@ -416,23 +416,32 @@ surface, and 4.90:1 for secondary ink on the chassis. The dark pairs give 11.31:
 and 7.63:1 for secondary ink on the chassis. Focus is always a 2 px signal ring with a 2 px offset.
 
 **Motion.** Motion is feedback, never decoration: everything runs on `transform` or `opacity`,
-lasts 140-220 ms, and ends on the final layout so nothing reflows after paint. Two easing
+ends on the final layout so nothing reflows after paint, and stays inside 150-320 ms. Two easing
 tokens carry it: `--ease-tactile` `cubic-bezier(0.16, 1, 0.3, 1)` at 150 ms for taps and
-hover, and `--ease-glide` `cubic-bezier(0.22, 1, 0.36, 1)` at 220 ms for telemetry.
+hover, and `--ease-glide` `cubic-bezier(0.22, 1, 0.36, 1)` for entrances and telemetry.
 
 - Press: buttons, map bays and the theme switch dip to `scale(0.985)` on `:active` and settle
   back in 150 ms. Nothing else moves, so a press cannot disturb the grid.
 - Entrance: a route change fades and rises 4 px (`enter-rise`), dialogs and the mobile sheet
   fade and rise 12 px (`enter-sheet`), and the splash and dialog scrim fade (`enter-fade`), all
-  at 180 ms or less.
-- Telemetry: the Shuttle battery fills segment by segment (14 ms stagger), the Dashboard
-  utilisation bar grows from its left edge with `scaleX`, and each of the seven stacked
-  occupancy columns rises as one block (opacity plus 6 px) with a 26 ms per-day stagger. Bars
-  keep the width and height the API reported; only the paint is animated.
-- In-flight work: a 2 px `#FF5500` indeterminate band sits on the bottom edge of the header
-  while a route's first queries are unresolved, and on the sign-in card while a login is
-  pending. It counts only queries that have never produced data, so the 3 s map poll never
-  flickers it, and it is `aria-hidden` (the pages keep their own `role="status"` copy).
+  at 180 ms or less. The four Dashboard KPI cards and four Shuttle stat tiles rise 6 px over
+  260 ms, 45 ms apart (0/45/90/135 ms), so the grid assembles instead of appearing at once.
+- Telemetry: the Shuttle battery fills segment by segment (14 ms stagger, 320 ms each), the
+  Dashboard utilisation bar grows from its left edge with `scaleX` in 320 ms, and each of the
+  seven stacked occupancy columns rises as one block (opacity plus 6 px, 320 ms) with a 26 ms
+  per-day stagger. Bars keep the width and height the API reported; only the paint is animated.
+- In-flight work: a button that is waiting on the API shows a 14 px spinning `Loader2` beside
+  its relabelled text — `Sign in`, `Load pallet`, `Unload pallet`, `Create user`,
+  `Set password` and the per-row `Activate`/`Deactivate` control. The map's manual refresh
+  spins its `RefreshCw` only while a refetch runs. The sign-in card keeps a 2 px `#FF5500`
+  band on its header edge while a login is pending, held for at least 350 ms so a fast local
+  response cannot flash it; it stays `aria-hidden` (the page keeps its own `role="status"`
+  copy). Icons are `aria-hidden`, so every accessible name the tests rely on is unchanged.
+  The app shell header carries no progress indicator, and the 3 s background poll never animates
+  anything: auto-sync is silent by design.
+- Shuttle: dashed guide-rail segments travel toward the front over 1.6 s, and two `#FF5500`
+  sensor arcs breathe out of the front scan bar over 2.6 s. Both loop while the unit is `IDLE`,
+  because the schematic describes the machine, not the current job.
 - Theme change: the palette swaps in one frame, so the chassis, the plates and the map invert
   together. A `theme-switching` class is held on `<html>` for two frames and suspends component
   transitions, so bay tiles, buttons and chips cannot fade on their own 150 ms hover timers behind
@@ -442,9 +451,10 @@ hover, and `--ease-glide` `cubic-bezier(0.22, 1, 0.36, 1)` at 220 ms for telemet
   labels the mix of animated and static surfaces read as a flip, so the cross-fade was removed
   rather than retuned. The pre-paint boot script still applies the stored theme before the first
   paint, so a reload never flashes the other palette.
-- `@media (prefers-reduced-motion: reduce)` removes travel, stagger and the press dip: the loading
-  band becomes a static full-width mark, the bars keep their final width, and the switch thumb
-  jumps instead of gliding.
+- `@media (prefers-reduced-motion: reduce)` removes travel, stagger and the press dip: the
+  sign-in loading band becomes a static full-width mark, the rail and sensor arcs stop, the KPI
+  and stat tiles appear in place, the bars keep their final width, and the switch thumb jumps
+  instead of gliding.
 
 ### 9.6 Responsive behaviour
 
@@ -484,35 +494,39 @@ there, and the role and log-out control remain. The layout is exercised at 375 p
 
 ### 10.3 Final verification (1 December 2026)
 
-Commands run in `warehouse-ui` after the motion and audit pass, against a local API on a seeded
-SQLite database and Vite on 5173:
+Commands run in `warehouse-ui` after the final loading-feedback pass, against a local API on a
+seeded SQLite database and Vite on 5173:
 
 - `npx tsc -b` -> exit 0, no diagnostics.
 - `npm run lint` -> exit 0, 0 errors and 0 warnings.
-- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69) and `assets/index-BFJFAKZO.css`
-  63.34 kB (12.80); `assets/index-Cwj5yeQd.js` 353.88 kB (114.78);
-  `DashboardPage-DfFUY3SN.js` 429.83 (121.44); `dialog-JiYhxAxv.js` 120.14 (37.03);
-  `MapPage-Ba96KdO5.js` 23.78 (6.79); `UsersPage-B-F7YMWA.js` 15.39 (4.54);
-  `format-Cg8rtQL0.js` 11.24 (4.06); `ShuttlePage-bleFhIle.js` 9.07 (3.02); 11 Geist woff2
-  files 5.68-29.40 kB; built in 618 ms.
+- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69) and `assets/index-voxlkRY9.css`
+  64.07 kB (12.98); `assets/index-Ck1ZgDPh.js` 354.29 kB (114.94);
+  `DashboardPage-DkyNNLz-.js` 430.00 (121.46); `dialog-BJDZ826n.js` 120.14 (37.03);
+  `MapPage-CbQdy-tl.js` 23.86 (6.82); `UsersPage-8psmFB8s.js` 15.47 (4.57);
+  `format-AjOKlX9v.js` 11.24 (4.06); `ShuttlePage-DCKMn-AO.js` 9.44 (3.12);
+  `search-BXvHtmLy.js` 0.20 (0.18); 11 Geist woff2 files 5.81-29.40 kB; built in 714 ms.
 - `npx playwright test --list` -> exit 0; 15 tests in 6 files.
-- `npm test` -> 15 passed, 0 failed, 0 skipped in 40.0 s, exit 0; the JSON report recorded
+- `npm test` -> 15 passed, 0 failed, 0 skipped in 28.6 s, exit 0; the JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
-- A screenshot matrix over `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024 and
-  375x812 in both themes produced 24 screenshots with no console error, no failed request and no
-  HTTP response >= 400.
-- The motion was probed in Chromium: the header band measured 2 px and `rgb(255, 85, 0)` while
-  delayed route queries were unresolved; `.bar-col` appeared 14 times (7 days x 2 segments);
-  under reduced motion the band measured 1280 px with `animation: none`; the theme click painted
-  the final `rgb(9, 11, 14)` chassis on the first sampled frame, no panel or bay had a running
-  colour transition, `theme-switching` was gone within 100 ms, and the switch thumb's `translate`
-  was sampled mid-flight (16.8 px at 55 ms, 28 px at 218 ms).
+- A fresh screenshot matrix over `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900,
+  768x1024 and 375x812 in both themes produced 24 screenshots with no console error, no page
+  error, no failed request, no HTTP response >= 400 and 0 px of page-level horizontal overflow.
+- The motion was probed in Chromium. A login delayed by 900 ms showed one spinning `Loader2` in
+  the submit button and one visible band on the sign-in card; the app shell header contained no
+  `[data-loading]` element on first load or after navigation, and the map contained no
+  `.radar-ring` and no `.sync-fill`. Computed styles read `.rail-flow path` `dash-flow` at
+  1.6 s, `.sensor-arc` `sensor-arc` at 2.6 s, `.seg-in`, `.bar-grow` and `.bar-col-in` at
+  320 ms, and both KPI and stat tiles at 260 ms with delays of 0/45/90/135 ms. `.bar-col` appeared
+  14 times (7 days x 2 segments). Under reduced motion the rail, arcs and tiles all reported
+  `animation: none`. An earlier probe covered the theme click: it painted the final
+  `rgb(9, 11, 14)` chassis on the first sampled frame, no panel or bay had a running colour
+  transition, `theme-switching` was gone within 100 ms, and the switch thumb's `translate` was
+  sampled mid-flight (16.8 px at 55 ms, 28 px at 218 ms).
 
-The earlier note about `spawn EPERM` no longer applies in this workspace. Playwright needs
-`TMP` and `TEMP` pointed at a writable directory: the API's SQLite savepoints create a statement
-journal under `%LOCALAPPDATA%\Temp`, and this sandbox denies that path, so the four mutating
-tests failed with HTTP 500 until both variables were set. The workaround is environmental; no
-application file was changed for it.
+Playwright needs `TMP` and `TEMP` pointed at a writable directory here: the API's SQLite
+savepoints create a statement journal under `%LOCALAPPDATA%\Temp`, and this sandbox denies that
+path, so the four mutating tests failed with HTTP 500 until both variables were set. The workaround
+is environmental; no application file was changed for it.
 
 One regression was caught and fixed in this pass. An audit simplification had routed the
 set-password mutation through `unwrap(...)`; that endpoint answers `204`, so `unwrap` threw and the

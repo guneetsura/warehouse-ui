@@ -1,9 +1,9 @@
 # AI usage
 
-This document records how AI assistance was used to build the warehouse system. It is drawn from
-`planning/WORK_LOG.md` and the git history of the two repositories, and it describes what the log
-records rather than an estimate of effort. Where the log is silent, the gap is listed as a question
-at the end instead of being filled in.
+This document records how AI assistance was used to build the warehouse system. The task history
+and verification results come from `planning/WORK_LOG.md` and the git history of the two
+repositories; the tool list and the human-contribution section are labelled where they record the
+author's account rather than the log, because the log records the driver only as "AI".
 
 ## Scope and sources
 
@@ -15,15 +15,22 @@ at the end instead of being filled in.
 
 ## Tools used
 
-- **Interactive AI coding-assistant sessions** working directly in the workspace: reading the
-  planning documents, writing and editing files, running commands, and reviewing their own output.
-  The work log records the driver only as "AI"; it does not record a product name. The commits it
-  describes were authored by the agent environment (`zwork <zwork@local>`), which is also not a
-  product name. See question 1.
-- **Shell and tooling used to verify the work:** Git Bash and PowerShell on Windows 11; Python
-  virtual environments, `pip`, Django management commands, `pytest`, `ruff`; Node.js, `npm`,
-  `npx tsc -b`, ESLint, `vite build`; Playwright with headless Chromium; `git`.
-- No AI service is called by the application at runtime, and no AI key is part of either repository.
+As reported by the author (not derived from `WORK_LOG.md`, which records the driver only as "AI"):
+
+- **Claude** — planning documents and prompts.
+- **Gemini** — prompt drafting and UI review.
+- **OpenCode** and **Freebuff** — CLI coding agents/harnesses running DeepSeek V4.1 Flash and
+  GLM 5.3.
+- **Codex** — CLI coding agent running GPT-6 Luna.
+
+Which tasks each tool performed is recorded only where the work log or git history names a task;
+for the rest, the split between tools is not recorded, so no per-tool share is claimed.
+
+**Shell and tooling used to verify the work:** Git Bash and PowerShell on Windows 11; Python
+virtual environments, `pip`, Django management commands, `pytest`, `ruff`; Node.js, `npm`,
+`npx tsc -b`, ESLint, `vite build`; Playwright with headless Chromium; `git`.
+
+No AI service is called by the application at runtime, and no AI key is part of either repository.
 
 ## Work supported, with evidence
 
@@ -45,7 +52,8 @@ Each row is a claim that the log or a commit backs. "Log" means an entry in
 | The UI was first restyled to a dark telemetry theme (palette, typography, map states, login, dashboard, users) and two admin scenarios were added to the Playwright suite: a role change and a password reset. A later pass replaced that theme; see the next row. | Log `2026-11-30 - U10: dark theme, admin specs, verification gate - AI`. |
 | The final visual pass replaced the dark telemetry theme with a tactile light-industrial HMI (matte chassis, white plates, carbon command bars, orange signal), added a persisted two-position night-shift switch with a pre-paint boot script, and made the favicon follow the colour scheme. | Log `2026-11-30 - Light-industrial HMI redesign and night shift - AI`; `src/index.css`, `src/app/ThemeToggle.tsx`, `index.html`, `public/favicon.svg`, `src/app/Layout.tsx`. |
 | Both applications were deployed: the API as a Vercel Python function on a Neon Postgres branch, the UI as a Vercel static build, then checked in a headless browser against the hosted pair. | Log `2026-11-30 - D3/D4: Vercel and Neon deployment - AI`. |
-| The motion layer (press dip, fade-and-rise entrances, telemetry bars, header loading band, instant theme swap with a gliding switch thumb) and the audit fixes were written by AI in the final polish pass, then verified with the full Playwright suite and a 24-screenshot matrix. | Log `2026-12-01 - Final polish, audit and production verification - AI`; `src/index.css`, `src/components/LoadingBar.tsx`, `src/app/Layout.tsx`, `src/app/ThemeToggle.tsx`, `src/features/dashboard/DashboardPage.tsx`, `src/features/shuttle/ShuttlePage.tsx`. |
+| The motion layer (press dip, fade-and-rise entrances, 260 ms KPI/stat stagger, 320 ms telemetry bars, instant theme swap with a gliding switch thumb) and the audit fixes were written by AI in the final polish pass, then verified with the full Playwright suite and a 24-screenshot matrix. | Log `2026-12-01 - Final polish, audit and production verification - AI`; `src/index.css`, `src/app/ThemeToggle.tsx`, `src/features/dashboard/DashboardPage.tsx`, `src/features/shuttle/ShuttlePage.tsx`. |
+| In-flight feedback was added in the last pass: 14 px spinners inside buttons that wait on the API, a 350 ms minimum hold on the sign-in band, and the removal of the shell header bar and the auto-sync chip animation so background polling stays silent. | Log `2026-12-01 - Loading feedback; auto-sync motion removed - AI`; `src/components/Spinner.tsx`, `src/components/LoadingBar.tsx`, `src/app/Layout.tsx`, `src/features/map/MapPage.tsx`. |
 
 ## Corrections made during the work
 
@@ -110,22 +118,20 @@ These are cases where AI output was checked and changed, not accepted as produce
   Related fixes in the same pass: the Load success notice reports the API-normalised pallet number,
   the confirmation ring restarts on a repeated hit, the refresh button keeps keyboard focus during
   polling, and a closed dialog returns focus to its opener.
-- **Playwright workers could not start (resolved).** The 30 November run reached
-  `Running 15 tests using 1 worker` and exited 1 with `Error: spawn EPERM` at
-  `WorkerHost.startRunner`; a direct headless `chromium.launch()` failed the same way. In the
-  1 December pass the same sandbox denied SQLite's temporary statement journal as well: the four
-  mutating tests returned HTTP 500 with `sqlite3.OperationalError: unable to open database file` from
-  `StockEvent.objects.create` inside the savepoint. Pointing `TMP` and `TEMP` at a writable
-  directory fixed both, and the full suite then passed 15/15. No application file was changed for
-  this; it is an environment restriction, not a production defect (log `2026-12-01…`).
+- **Playwright sandbox environment.** Workers and the API's temporary SQLite statement journal
+  need a writable `TMP` and `TEMP`; with both pointed at a writable directory the full suite
+  passed 15/15. No application file was changed for this, and it is an environment restriction,
+  not a production defect (log `2026-12-01…`).
 
 ## Verification practice
 
 No result was reported without running the command. Examples recorded in the log:
 
-- `python -m pytest -q` in `warehouse-api` -> `358 passed in 48.25s` before the A11 commit, then
-  `361 passed in 13.72s` after it on a temporary database (the two extra tests are the evaluator
-  tests added with A11).
+- `python -m pytest -q` in `warehouse-api` -> `358 passed in 48.25s` on 29 November before the
+  A11 commit, then `361 passed in 13.72s` after it on a temporary database (the two extra tests are
+  the evaluator tests added with A11). At the submitted commit: **363 passed at the submitted commit
+  (Python 3.14.2, SQLite)** in 33.19 s. Python 3.12.10 is installed on this host but has no pytest,
+  so the 3.12 run was not made.
 - `ruff check .`, `ruff format --check .`, `manage.py check`,
   `makemigrations --check --dry-run`, `spectacular --validate --fail-on-warn` -> clean.
 - `npm install` -> 0 vulnerabilities; `npx tsc -b` -> exit 0; `npm run lint` -> 0 errors and the two
@@ -136,13 +142,15 @@ No result was reported without running the command. Examples recorded in the log
 - `npm test` -> 11 passed, 0 failed, 0 skipped on three consecutive runs on the same seeded database;
   the JSON report recorded `tests 11, expected 11, unexpected 0, flaky 0, skipped 0`.
 - After the redesign and the two added admin scenarios: `npx tsc -b` -> exit 0, `npm run lint` ->
-  0 errors and the same two `react-refresh` warnings, `npm run build` -> exit 0 (943 kB chunk, one
-  notice, no error), `npm test` -> 13 passed, 0 failed, 0 skipped in 32.4 s, exit code 0.
+  0 errors and the same two `react-refresh` warnings, `npm run build` -> exit 0 (one notice, no
+  error; the bundle was not yet route-split), `npm test` -> 13 passed, 0 failed, 0 skipped in 32.4 s,
+  exit code 0.
 - A scripted layout and contrast audit over all routes at 1280x900, 768x1024 and 375x812 measured
   0 px horizontal overflow in every combination and no WCAG AA failure; the lowest contrast ratio was
   6.73:1. The audit script and its screenshots were temporary and were deleted afterwards.
 - The deployed pair was checked with real HTTP requests (`/health/`, the OpenAPI schema, login as
-  each role, `CORS` header) and with two Playwright specs that perform no writes, which passed 4/4.
+  each role, `CORS` header) and with two Playwright specs that perform no writes; the final hosted
+  run passed 5/5 in 23.0 s on deployment `iitb-assignment-28cpw0zbq`.
 
 ## Final visual pass (1 December 2026)
 
@@ -153,33 +161,40 @@ retuned night-shift palette (near-black chassis, `#16181D` plates, violet signal
 node follows `prefers-color-scheme`. The map keeps three redundant state cues, the 3-second flash
 and the `role="status"` banner; the load/unload conflict paths are unchanged.
 
-The motion layer is deliberately small: a 2 px `#FF5500` indeterminate band on the header (and on
-the sign-in card) while the first route queries or a login are unresolved, 220 ms telemetry bars,
-180 ms fade-and-rise entrances, a 0.985 press dip, and a `prefers-reduced-motion` switch that
-removes travel and stagger. All of it runs on `transform`/`opacity`, so no animation shifts layout
-or delays a selector. The theme itself swaps in one frame; only the switch thumb glides. A first
-attempt cross-faded every surface over 200-240 ms, but against the dot grid and the chart marks the
-mix of animated and static colours read as a flip, so the cross-fade was removed rather than tuned.
+The motion layer is deliberately small: 14 px spinning `Loader2` icons inside buttons that are
+waiting on the API, a 2 px `#FF5500` band on the sign-in card held for at least 350 ms so a 30 ms
+response cannot flash it, 320 ms telemetry bars, 260 ms fade-and-rise entrances (KPI and stat tiles
+45 ms apart), a 0.985 press dip, and travelling guide-rail dashes with breathing sensor arcs on the
+Shuttle schematic. The app shell header has no progress bar, and the 3-second map poll is silent: the
+`AUTO-SYNC 3 s` chip is a static label. All motion runs on `transform`/`opacity`, so nothing
+reflows the grid or delays a selector. The theme itself swaps in one frame; only the switch thumb
+glides. A first attempt cross-faded every surface over 200-240 ms, but against the dot grid and the
+chart marks the mix of animated and static colours read as a flip, so the cross-fade was removed
+rather than tuned.
 
-Verified after the pass:
+Verified after the final loading-feedback pass (1 December 2026):
 
 - `npx tsc -b` -> exit 0.
 - `npm run lint` -> exit 0, 0 errors and 0 warnings.
-- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69), `assets/index-BFJFAKZO.css` 63.34 kB
-  (12.80), `assets/index-Cwj5yeQd.js` 353.88 kB (114.78), `DashboardPage-DfFUY3SN.js` 429.83
-  (121.44), `dialog-JiYhxAxv.js` 120.14 (37.03), built in 618 ms.
+- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69), `assets/index-voxlkRY9.css` 64.07 kB
+  (12.98), `assets/index-Ck1ZgDPh.js` 354.29 kB (114.94), `DashboardPage-DkyNNLz-.js` 430.00
+  (121.46), `dialog-BJDZ826n.js` 120.14 (37.03), `MapPage-CbQdy-tl.js` 23.86 (6.82),
+  `UsersPage-8psmFB8s.js` 15.47 (4.57), `ShuttlePage-DCKMn-AO.js` 9.44 (3.12), built in 714 ms.
 - `npx playwright test --list` -> exit 0, 15 tests in 6 files.
-- `npm test` -> 15 passed, 0 failed, 0 skipped in 40.0 s, exit 0; the JSON report recorded
+- `npm test` -> 15 passed, 0 failed, 0 skipped in 28.6 s, exit 0; the JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
-- 24 screenshots across `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024 and
-  375x812 in both themes: no console error, no failed request, no HTTP response >= 400, and
-  page-level horizontal overflow measured 0 px in every combination.
-- Chromium probes of the motion: the band measured 2 px and `rgb(255, 85, 0)` while delayed queries
-  were unresolved; `.bar-col` rendered 14 times (7 days x 2 segments); under reduced motion the band
-  was a static 1280 px mark with `animation: none`; the theme click reached the final dark chassis
-  on the first frame, no panel or bay kept a running colour transition, `theme-switching` cleared
-  within 100 ms, and the switch thumb's `translate` was sampled mid-glide (16.8 px at 55 ms, 28 px
-  at 218 ms).
+- Hosted run on deployment `iitb-assignment-28cpw0zbq`: 5 passed, 0 failed, 0 skipped in 23.0 s
+  (`e2e/roles.spec.ts` + `e2e/dashboard.spec.ts`), exit 0.
+- 24 fresh screenshots across `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024
+  and 375x812 in both themes: no console error, no page error, no failed request, no HTTP response
+  >= 400, and page-level horizontal overflow measured 0 px in every combination.
+- Chromium probes of the motion: a login delayed by 900 ms showed one spinning `Loader2` and no
+  header loading bar (`header [data-loading]` count 0); the app shell header had no loading bar on
+  first load or after navigation; the map showed no `.radar-ring`, no `.sync-fill`, and the
+  `MapPage` resource loaded once; computed styles gave `dash-flow` 1.6 s, `sensor-arc` 2.6 s,
+  `seg-in`/`bar-grow`/`bar-col-in` 320 ms, and KPI and stat tiles 260 ms at 0/45/90/135 ms
+  delays; `.bar-col` rendered 14 times (7 days x 2 segments); under reduced motion the rail, arcs
+  and tiles reported `animation: none`.
 - Token contrast computed from the hex pairs: light free/occupied/transfer 7.29/7.60/8.01, secondary
   ink on chassis 4.90; dark 11.31/9.49/9.79, secondary ink on chassis 7.63.
 - `git status --porcelain` in `warehouse-api` is empty.
@@ -187,14 +202,19 @@ Verified after the pass:
 Not verified: the contrast ratios above are computed from the token pairs, not sampled from rendered
 pixels, and no automated axe run was made. The hosted pair is checked separately; see the README.
 
-## Human review and decisions
+## Human contribution (as reported by the author; not derived from `WORK_LOG.md`)
 
-- The user reviewed each task's walkthrough and the running application, chose when to publish, and
-  set the environment (Node version, `local-env.ps1`, the six `EVAL_*` values).
-- Commits and pushes were made only when the user asked; this submission task is an explicit,
-  one-off exception to the "never commit or push" rule.
-- The user is expected to explain the system without AI, so the code is plain and commented and each
-  task ended with a walkthrough.
+- The author reviewed each task and its diff, ran the application locally and live, configured the
+  environment variables (`local-env.ps1`, the six `EVAL_*` values) and made the scope and UI/UX
+  rulings.
+- The author created the Vercel and Neon accounts and projects, supplied access, and approved the
+  deployment. The work log records the deployment task (D3/D4) as AI-driven, so this section does not
+  claim that the author performed the deployment steps.
+- The author chose when to publish and is expected to explain the system without AI, so the code is
+  plain and commented and each task ended with a walkthrough.
+- Commits and pushes were made only when the author asked; this submission task is an explicit,
+  one-off exception to the "never commit or push" rule. Not every commit carries an
+  `AI-assisted: yes` trailer: the last three UI commits do not.
 
 ## Not covered
 
@@ -205,20 +225,3 @@ pixels, and no automated axe run was made. The hosted pair is checked separately
   database, to avoid writing test data into it.
 - No coverage percentage is claimed. The counts above are suite totals, not a coverage measure.
 
-## Gaps: questions for the user
-
-The log does not answer these, so they are not asserted above:
-
-1. **Tool name.** The log records the driver as "AI" and git shows the author environment
-   `zwork <zwork@local>`. Which AI product or session name(s) should this document list?
-2. **Unlogged UI file origins.** Step 2 found `src/api/client.ts`, `src/api/queries.ts`, `src/app/*`,
-   `src/components/ui/dialog.tsx`, `src/components/ui/field.tsx`, `src/features/*`, `src/lib/env.ts`
-   and `src/lib/format.ts` untracked, and the earlier log entry describes them only as one AI run
-   without dates. Were any of them written or edited by you, and when?
-3. **Working-tree edits.** `DESIGN.md`, `README.md`, `src/App.tsx`, `src/components/ui/button.tsx`
-   and `src/lib/utils.ts` were modified before this task without a matching log entry. Which changes
-   were yours?
-4. **Test count.** The API README says 358 tests (29 Nov 2026); the log also records `361 passed`
-   after the A11 commit. Which figure should the submission quote, and on which Python version?
-5. **Non-AI contributions.** The log does not say who wrote `run.ps1`, `local-env.ps1` or the initial
-   phase-0 scaffolding. Were these yours, the AI's, or shared?

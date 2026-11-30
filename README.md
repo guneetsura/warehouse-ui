@@ -4,6 +4,7 @@ React + TypeScript single-page UI for a 5x5 shuttle warehouse. It shows the live
 unload actions, the shuttle status, the auditor dashboard and admin user management.
 
 - API repository: <https://github.com/guneetsura/warehouse-api>
+- UI repository: <https://github.com/guneetsura/warehouse-ui>
 - API documentation: [warehouse-api README](https://github.com/guneetsura/warehouse-api#readme)
 - Architecture and decisions: [DESIGN.md](DESIGN.md)
 - How AI was used: [AI_USAGE.md](AI_USAGE.md)
@@ -14,6 +15,7 @@ unload actions, the shuttle status, the auditor dashboard and admin user managem
 |---|---|
 | UI | <https://iitb-assignment-ui.vercel.app> |
 | API | <https://iitb-assignment.vercel.app> |
+| Browser login | <https://iitb-assignment-ui.vercel.app/login> |
 
 The UI is a static Vercel build (`vercel.json` rewrites every path to `index.html` for client-side
 routing, with `VITE_API_BASE_URL` pointing at the API project). The API runs as a Vercel Python
@@ -45,6 +47,13 @@ Screens:
   sortable, paginated inventory table.
 - **Users** (admin) — create auditor or technician accounts, change roles, set passwords, deactivate
   (remove access), with API safeguards shown as messages.
+
+Every action that waits on the API says so in place: the button keeps its layout, swaps to a busy
+label ("Signing in…", "Loading…", "Creating…") and shows a 14 px spinner. The sign-in card carries a
+2 px orange band while a login is pending, held for at least 350 ms so a fast local response cannot
+flash it. The app shell header has no progress bar, and the 3-second map poll is silent: the
+`AUTO-SYNC 3 s` chip is a static label. The Shuttle schematic keeps a travelling guide rail and
+breathing sensor arcs. Motion is disabled under `prefers-reduced-motion`.
 
 ## Requirements
 
@@ -165,7 +174,7 @@ prints a value.
 - Command: `npm test` (Playwright, Chromium, one worker), against a local API on a seeded SQLite
   database and Vite on 5173.
 - Date: **1 December 2026**.
-- Result: **15 passed, 0 failed, 0 skipped**, 40.0 s, exit code 0. The JSON report recorded
+- Result: **15 passed, 0 failed, 0 skipped**, 28.6 s, exit code 0. The JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
 - Covered: role login and navigation for all three roles; technician load (cell shows occupied with
   matching details); load into a cell taken meanwhile rejected with a message and no change; unload
@@ -174,13 +183,16 @@ prints a value.
   the old token returns 401; admin changes a role and the API stores it; admin resets a password, the
   old token stops working and the new password signs in; dashboard counts equal map counts; the map
   and Load dialog at 375 px; keyboard selection of a map cell; theme switch persists across a reload.
-- Hosted run (same date): `npx playwright test e2e/roles.spec.ts e2e/dashboard.spec.ts` with
+- Hosted run (same date, after the loading-feedback pass): `npx playwright test
+  e2e/roles.spec.ts e2e/dashboard.spec.ts` with
   `UI_BASE_URL=https://iitb-assignment-ui.vercel.app` and
-  `API_BASE_URL=https://iitb-assignment.vercel.app` -> **5 passed**, 25.6 s, exit code 0. These two
+  `API_BASE_URL=https://iitb-assignment.vercel.app` -> **5 passed**, 23.0 s, exit code 0. These two
   specs are read-only: role login and navigation for all three roles, the theme switch, and the
-  dashboard counts against the map. The deployed UI served this build (the live CSS contains
-  `theme-switching` and no `theme-transitioning`), and `/health/` answered
-  `200 {"status": "ok"}`.
+  dashboard counts against the map. The deployment (`iitb-assignment-28cpw0zbq`) served
+  `assets/index-BxUUlgeb.css`, which contains `rise-stagger`, `dash-flow`, `sensor-arc`,
+  `theme-switching` and no `theme-transitioning`; it contains no `sync-fill` and no
+  `radar-pulse`, matching the removed live-sync animation. The entry script is
+  `assets/index-5t-pTjvW.js`; `/health/` answered `200 {"status": "ok"}`.
 - Environment note: on this Windows host Playwright must run with `TMP` and `TEMP` pointing at a
   writable directory. SQLite savepoints create a statement journal under `%LOCALAPPDATA%\Temp`, and a
   sandbox that denies that path turns the four mutating tests into HTTP 500s. The workaround is
@@ -257,15 +269,20 @@ third-party script on the page, tokens expire after 8 hours and can be revoked s
 - Token-pair contrast is 7.29:1, 7.60:1 and 8.01:1 for free/occupied/transfer ink in light, and
   11.31:1, 9.49:1 and 9.79:1 in dark; secondary ink is 4.90:1 on the light chassis.
 - The layout is built for 1280x900, 768x1024 and 375x812, and the mobile spec asserts no horizontal
-  overflow and targets of at least 44 px. The final browser audit could not be rerun in this
-  environment (see `DESIGN.md` section 10.3).
+  overflow and targets of at least 44 px. The final browser audit ran 24 screenshots over `/`,
+  `/shuttle`, `/dashboard` and `/users` at those three viewports in both themes: no console error,
+  no page error, no failed request, no HTTP response >= 400, page-level horizontal overflow 0 px in
+  every combination, and the lowest token-pair contrast ratio 6.73:1 (see `DESIGN.md` section 10.3).
 
 ## Known limitations
 
 - The UI is exercised against SQLite locally and against the seeded Neon branch when run at the
   hosted URLs; the full mutating suite has not been run against the hosted pair.
-- The production bundle is a single chunk of about 943 kB (gzip 272 kB); route-level code splitting
-  is not implemented.
+- Routes are code-split, so the entry bundle and the chart route load separately. The final build
+  emitted a 354.29 kB entry (`index-Ck1ZgDPh.js`, gzip 114.94 kB) and a 430.00 kB dashboard route
+  chunk (`DashboardPage-DkyNNLz-.js`, gzip 121.46 kB); Recharts and the seven-day chart keep the
+  dashboard chunk the larger of the two. Smaller route chunks: Map 23.86 kB, Users 15.47 kB,
+  dialog 120.14 kB, Shuttle 9.44 kB.
 - The seven-day chart shows closing counts (one value per day), not intraday peaks.
 - History and dashboard refresh only when their screen is opened or invalidated by a mutation; only
   the map polls continuously.
