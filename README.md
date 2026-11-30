@@ -1,25 +1,247 @@
 # warehouse-ui
 
-React + TypeScript UI for the warehouse management system.
+React + TypeScript single-page UI for a 5x5 shuttle warehouse. It shows the live floor map, load and
+unload actions, the shuttle status, the auditor dashboard and admin user management.
 
-Status: Phase 0 scaffold (P0.7). Application features (U1-U9), Playwright suite (T1-T2) and the
-full README/DESIGN/AI_USAGE documentation (D1, D2, D6) are still to come.
+- API repository: <https://github.com/guneetsura/warehouse-api>
+- API documentation: [warehouse-api README](https://github.com/guneetsura/warehouse-api#readme)
+- Architecture and decisions: [DESIGN.md](DESIGN.md)
+- How AI was used: [AI_USAGE.md](AI_USAGE.md)
+
+## Hosted deployment
+
+| Part | URL |
+|---|---|
+| UI | `<UI_HOSTED_URL — to be filled at deployment>` |
+| API | `<API_HOSTED_URL — to be filled at deployment>` |
+
+These are placeholders. No hosted deployment has been made; the application runs locally (see below).
+
+## Overview
+
+The API owns every rule and every write. The UI is a client: role checks here only hide controls, and
+the backend still answers 403 if a request is forced.
+
+| Role | Screens | Can operate the warehouse |
+|---|---|---|
+| Admin | Map, Shuttle, Dashboard, Users | yes (load, unload, manage users) |
+| Auditor | Map, Shuttle, Dashboard | no |
+| Technician | Map, Shuttle | yes (load, unload) |
+
+Screens:
+
+- **Map** — all 25 locations (A1 is the transfer point), free/occupied state with text and icon, a
+  legend, pallet details for the selected cell, load and unload dialogs, polled every 3 seconds.
+- **Load** — pallet number, barcode, product name, quantity and destination; server field errors and
+  409 conflicts (occupied cell, pallet number or barcode in use) are shown in place.
+- **Unload** — select an occupied cell, confirm, send the pallet id the screen showed; stale and
+  empty cells are handled.
+- **Shuttle** — identifier, status and battery percentage.
+- **Dashboard** (auditor, admin) — occupied and free counts, a seven-day occupancy chart, a plain
+  explanation of a daily value, pallet/warehouse information, recent movements, and a searchable,
+  sortable, paginated inventory table.
+- **Users** (admin) — create auditor or technician accounts, change roles, set passwords, deactivate
+  (remove access), with API safeguards shown as messages.
 
 ## Requirements
 
-- Node.js 24 LTS or newer (see `engines` in package.json)
+- **Node.js 24 LTS** (26 LTS also accepted). `.nvmrc` pins 24 and `engines.node` is `>=24.0.0
+  <27.0.0`. Verified with Node `v26.13.1` and npm `11.19.1`.
+- **Python 3.14** for the API (3.12 and 3.13 also work; see the API README).
+- Chromium, installed through Playwright (step 4 below).
+
+## Setup and run
+
+Run the API first. The commands below assume the two repositories are siblings.
+
+### 1. API (PowerShell)
+
+```powershell
+cd warehouse-api
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+$env:SQLITE_PATH = "$PWD\db.sqlite3"
+# The six EVAL_* variables supply the demo users' usernames and passwords.
+python manage.py migrate --noinput
+python manage.py seed_demo
+python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+### 1. API (POSIX)
+
+```bash
+cd warehouse-api
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+
+export SQLITE_PATH="$PWD/db.sqlite3"
+export EVAL_ADMIN_USERNAME=demo_admin
+export EVAL_ADMIN_PASSWORD='<12-128-character-password>'
+export EVAL_AUDITOR_USERNAME=demo_auditor
+export EVAL_AUDITOR_PASSWORD='<12-128-character-password>'
+export EVAL_TECHNICIAN_USERNAME=demo_technician
+export EVAL_TECHNICIAN_PASSWORD='<12-128-character-password>'
+python manage.py migrate --noinput
+python manage.py seed_demo
+python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+`migrate` creates the schema; `seed_demo` creates the three demo accounts, the shuttle and
+deterministic sample data. Both are safe to repeat. A missing password variable skips only that
+account — there is no default password.
+
+### 2. UI (PowerShell)
+
+```powershell
+cd warehouse-ui
+npm install
+$env:VITE_API_BASE_URL = "http://127.0.0.1:8000"
+$env:HOST = "127.0.0.1"; $env:PORT = "5173"
+npm start
+```
+
+### 2. UI (POSIX)
+
+```bash
+cd warehouse-ui
+npm install
+export VITE_API_BASE_URL=http://127.0.0.1:8000
+export HOST=127.0.0.1 PORT=5173
+npm start
+```
+
+Open <http://127.0.0.1:5173>. If `HOST`/`PORT` are unset the dev server binds `127.0.0.1:5173`.
+
+### 3. Demo accounts
+
+`seed_demo` creates one account per role. Default usernames (the evaluator may supply different ones
+through `EVAL_*`):
+
+| Role | Username |
+|---|---|
+| Admin | `demo_admin` |
+| Auditor | `demo_auditor` |
+| Technician | `demo_technician` |
+
+Passwords come only from the `EVAL_*_PASSWORD` variables. They are not in this repository and are not
+printed by any command.
+
+### 4. Chromium for the end-to-end tests
+
+```bash
+npx playwright install chromium
+```
+
+### 5. Run the tests
+
+With the API and UI running:
+
+```powershell
+$env:API_BASE_URL = "http://127.0.0.1:8000"
+$env:UI_BASE_URL  = "http://127.0.0.1:5173"
+$env:PLAYWRIGHT_JSON_OUTPUT_FILE = "test-results/results.json"
+npm test
+```
+
+```bash
+API_BASE_URL=http://127.0.0.1:8000 \
+UI_BASE_URL=http://127.0.0.1:5173 \
+PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/results.json \
+npm test
+```
+
+The six `EVAL_*` variables must be set in the same shell; global setup logs in as each role through
+the API and saves its storage state. It fails with a message naming any missing variable and never
+prints a value.
+
+## Recorded test results
+
+- Command: `npm test` (Playwright, Chromium, one worker), against a local API using a temporary
+  `SQLITE_PATH` (migrated and seeded) and Vite on 5173.
+- Date: **30 November 2026**.
+- Result: **11 passed, 0 failed, 0 skipped**, three consecutive runs on the same database
+  (12.4 s, 12.4 s, 12.6 s), exit code 0 each time. The JSON report recorded
+  `tests 11, expected 11, unexpected 0, flaky 0, skipped 0`.
+- Covered: role login and navigation; technician load (cell shows occupied with matching details);
+  load into a cell taken meanwhile rejected with a message and no change; unload frees the cell; a
+  second browser context sees the change within 5 seconds; auditor has no controls and a direct API
+  call returns 403; admin creates a user who can log in, then deactivates them and the old token
+  returns 401; dashboard counts equal map counts; the map and Load dialog at 375 px.
+
+These are the real counts from the run recorded in `planning/WORK_LOG.md`; they are not estimated or
+edited. The API suite is separate (`pytest`, see the API README).
+
+## Environment variables
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `VITE_API_BASE_URL` | UI (build and dev) | API origin, e.g. `http://127.0.0.1:8000`; wins over the `REACT_APP_` name |
+| `REACT_APP_API_BASE_URL` | UI (build and dev) | Alternative API origin name; `vite.config.ts` maps it into `VITE_API_BASE_URL` |
+| `HOST`, `PORT` | `npm start` | Dev server binding; default `127.0.0.1:5173` (`strictPort`) |
+| `API_BASE_URL` | Playwright | API origin used by global setup and direct API calls |
+| `UI_BASE_URL`, `BASE_URL` | Playwright | UI base URL (`baseURL`); `UI_BASE_URL` wins |
+| `PLAYWRIGHT_JSON_OUTPUT_FILE` | Playwright | JSON report path; default `test-results/results.json` |
+| `EVAL_ADMIN_USERNAME`, `EVAL_ADMIN_PASSWORD` | seeding, Playwright | Admin demo account |
+| `EVAL_AUDITOR_USERNAME`, `EVAL_AUDITOR_PASSWORD` | seeding, Playwright | Auditor demo account |
+| `EVAL_TECHNICIAN_USERNAME`, `EVAL_TECHNICIAN_PASSWORD` | seeding, Playwright | Technician demo account |
+
+Only `VITE_*` / `REACT_APP_*` values reach the browser; `EVAL_*` values are read by Node (tests) and
+by the API's seeding command. The API's own variables (`SQLITE_PATH`, `DATABASE_URL`,
+`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `DJANGO_ENV`) are documented in
+the [API README](https://github.com/guneetsura/warehouse-api#readme). `.env.example` in this
+repository holds placeholders only.
 
 ## Commands
 
 ```bash
 npm install
-npm start          # Vite dev server, honours HOST and PORT
-npm run build      # tsc -b && vite build
-npm run lint
-npm run typecheck
+npm start            # Vite dev server; honours HOST and PORT
+npm test             # Playwright, Chromium, non-interactive
+npm run build        # tsc -b && vite build
+npm run typecheck    # tsc -b
+npm run lint         # ESLint
+npm run api:types    # regenerate src/api/schema.d.ts from openapi/warehouse-api.json
 ```
 
-## Environment
+## Structure
 
-Copy `.env.example` to `.env`. The app reads `VITE_API_BASE_URL` or `REACT_APP_API_BASE_URL`
-(both are in Vite's `envPrefix`).
+```
+src/app/         router guards and the shell (header, desktop nav, bottom tabs)
+src/api/         generated schema, typed client, TanStack Query hooks
+src/features/    auth, map, operations (load/unload), shuttle, dashboard, users
+src/components/  shared UI primitives (button, dialog, field)
+src/lib/         environment mapping and formatting helpers
+e2e/             Playwright config support: global setup, API helpers, specs
+```
+
+Server state lives in TanStack Query; the session lives in React context. Mutations use `retry: 0` and
+are never applied optimistically: after a change the returned cell is written into the map cache, and
+the next poll is a full read. The bearer token is kept in `localStorage` (documented trade-off: it
+survives reloads and works with Playwright storage state, but is readable by script; there is no
+third-party script on the page, tokens expire after 8 hours and can be revoked server-side).
+
+## Accessibility and layout
+
+- Map cells are real `<button>`s with labels such as "B2, occupied, pallet PLT-1001"; state is shown
+  by colour, text and icon, never colour alone.
+- A1 is drawn as a distinct blue, dashed, square "Transfer" cell.
+- Free/occupied wording stays visible at 375 px, targets are at least 44 px, and navigation moves to
+  a bottom tab bar below 768 px.
+- Dialogs are bottom sheets below 640 px, close on Escape, and keep focus rings visible; the tested
+  cells measured 14.9:1 to 20.3:1 text/background contrast.
+
+## Known limitations
+
+- Not deployed yet; the hosted URLs above are placeholders. The UI has been exercised against SQLite
+  only, like the API.
+- The production bundle is a single chunk of about 923 kB (gzip 276 kB); route-level code splitting is
+  not implemented.
+- The seven-day chart shows closing counts (one value per day), not intraday peaks.
+- History and dashboard refresh only when their screen is opened or invalidated by a mutation; only
+  the map polls continuously.
+- Free-tier APIs can take longer than 4 seconds to wake; login shows a "Waking the server" message
+  after that delay instead of looking frozen.
+- `npm test` expects the servers to be running; the config has no `webServer` block by design.

@@ -1,10 +1,8 @@
-> Draft: to be reviewed and completed before submission.
-
 # Warehouse Management System - Architecture
 
 A web application for monitoring and operating a 5x5 shuttle warehouse. A React + TypeScript single-page application talks to a Django REST Framework API over HTTPS and JSON.
 
-**Status (29 Nov 2026).** Implemented: A1 to A5 — API skeleton, environment-driven settings, `/health/`, token authentication, the warehouse schema with its database constraints, demo seeding, and the atomic load/unload services. Everything else in this document is the committed design for the remaining work. Constraint behaviour has been verified on SQLite; a run of the test suite against a Neon Postgres branch precedes deployment.
+**Status (30 Nov 2026).** Implemented and verified on SQLite: A1 to A11 (API skeleton, environment-driven settings, `/health/`, token authentication, the warehouse schema and its constraints, demo seeding, atomic load/unload, dashboard/history/inventory, user administration, the OpenAPI schema and the README/evaluation contract) and U1 to U9 (login, map polling, load/unload, shuttle, dashboard, user administration, responsive layout), plus the Playwright end-to-end suite T1/T2 (11 tests, three passing runs). A hosted deployment (D3/D4) and a run of the API suite against a Neon Postgres branch remain.
 
 ---
 
@@ -58,7 +56,7 @@ Browser (desktop / mobile)
 
 All versions are pinned exactly. Versions below were checked against the package registries on 28 Nov 2026.
 
-**Runtimes.** Python 3.14 (Django 6.1 supports 3.12 to 3.14). Node 24 LTS; `engines` requires `>=24`.
+**Runtimes.** Python 3.14 (Django 6.1 supports 3.12 to 3.14). Node 24 LTS; `engines` accepts `>=24 <27` and `.nvmrc` pins 24. Node 26 LTS is also accepted.
 
 **API (`requirements.txt`).** Django 6.1.3, djangorestframework 3.18.3, drf-spectacular 0.30.0, django-cors-headers 4.9.0, argon2-cffi 25.1.0, psycopg[binary] 3.3.9, gunicorn 27.0.1, whitenoise 6.12.0.
 
@@ -360,8 +358,8 @@ warehouse-ui/
 
 - A 5x5 CSS grid of real buttons with column headers A-E and row headers 1-5.
 - Free: green with the text "Free" and an outline icon. Occupied: red with the pallet number and a filled icon. A1: a distinct neutral blue with a different shape, labelled "Transfer". Colour is never the only cue. Each cell has an `aria-label` such as "B2, occupied, pallet P-1001". A legend sits beside the grid.
-- Selecting an occupied cell opens pallet details with Unload (technician, admin). A free cell offers "Load here". The Load dialog lists only free storage cells and pre-fills the selected one; the Unload dialog confirms and sends the pallet id.
-- Success shows a confirmation and highlights the affected cell; every failure keeps the dialog open with the message from the error envelope.
+- Selecting an occupied cell opens pallet details with Unload (technician, admin). A free cell offers "Load here". The Load dialog lists the free storage cells and pre-fills the selected one. If that cell fills up while the form is open, it stays listed so the submit reaches the API and the 409 is shown; the dialog no longer disappears on the next poll. The Unload dialog confirms and sends the pallet id.
+- Success shows a confirmation banner and highlights the affected cell for 3 seconds; every failure keeps the dialog open with the message from the error envelope (and field-level messages where the API names a field).
 
 ### 9.5 Responsive behaviour
 
@@ -392,7 +390,7 @@ Cells are at least 44 px. Below 768 px, details and dialogs become bottom sheets
 
 - Global setup logs in as each role through the API using the `EVAL_*` variables and saves storage state per role.
 - Each test claims its own storage cell from the reserved range (column E), uses unique pallet numbers, and cleans up through the API in `afterEach`. Mutating specs run with one worker, because SQLite has a single writer.
-- Scenarios: role login and navigation; technician load shows an occupied cell with correct details; load into an occupied cell is rejected with a clear message and changes nothing; unload frees the cell and removes it from the dashboard; a second browser context sees the change within 5 seconds; auditor has no load or unload controls and a direct API call returns 403; admin creates a user who can log in, then deactivates them and the old token returns 401; dashboard counts equal map counts; the map and Load dialog work at 375 px.
+- Scenarios: role login and navigation; technician load shows an occupied cell with correct details; load into an occupied cell is rejected with a clear message and changes nothing; unload frees the cell; a second browser context sees the change within 5 seconds; auditor has no load or unload controls and a direct API call returns 403; admin creates a user who can log in, then deactivates them and the old token returns 401; dashboard counts equal map counts; the map and Load dialog work at 375 px.
 - Results documented in the README are the real command, date and pass, fail and skip counts.
 
 ---
