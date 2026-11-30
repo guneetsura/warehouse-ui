@@ -17,7 +17,6 @@ function initialTheme(): Theme {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const transitionTimer = useRef<number | undefined>(undefined)
-  const frame = useRef<number | undefined>(undefined)
   const isDark = theme === "dark"
 
   useEffect(() => {
@@ -53,34 +52,24 @@ export function ThemeToggle() {
     } catch {
       // Storage can be blocked; the switch still works for this session.
     }
+    setTheme(next)
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    // The palette swaps instantly. Holding this class for two frames stops
+    // tiles and buttons from fading on their own 150 ms hover timers, which
+    // made the page look patchy; the thumb opts out and keeps its glide.
     const root = document.documentElement
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTheme(next)
-      return
-    }
-    // Arm the colour transition on one frame, swap the palette on the next.
-    // Changing both in the same frame leaves the browser nothing to
-    // interpolate from, so the page used to snap instead of fade.
-    root.classList.add("theme-transitioning")
+    root.classList.add("theme-switching")
     window.clearTimeout(transitionTimer.current)
-    window.cancelAnimationFrame(frame.current ?? 0)
-    frame.current = window.requestAnimationFrame(() => {
-      frame.current = window.requestAnimationFrame(() => {
-        setTheme(next)
-        transitionTimer.current = window.setTimeout(
-          () => root.classList.remove("theme-transitioning"),
-          300,
-        )
-      })
-    })
+    transitionTimer.current = window.setTimeout(() => {
+      window.requestAnimationFrame(() => root.classList.remove("theme-switching"))
+    }, 60)
   }
 
   // Leaving mid-switch must not strand the class on <html>.
   useEffect(
     () => () => {
       window.clearTimeout(transitionTimer.current)
-      window.cancelAnimationFrame(frame.current ?? 0)
-      document.documentElement.classList.remove("theme-transitioning")
+      document.documentElement.classList.remove("theme-switching")
     },
     [],
   )
@@ -96,8 +85,9 @@ export function ThemeToggle() {
     >
       <span
         aria-hidden="true"
+        data-no-theme-transition=""
         className={cn(
-          "absolute top-1 left-1 h-6 w-7 rounded-[5px] border border-border/60 bg-background shadow-xs transition-all duration-[240ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none dark:border-white/10 dark:bg-[#222731]",
+          "absolute top-1 left-1 h-6 w-7 rounded-[5px] border border-border/60 bg-background shadow-xs transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:border-white/10 dark:bg-[#222731]",
           isDark && "translate-x-7",
         )}
       />

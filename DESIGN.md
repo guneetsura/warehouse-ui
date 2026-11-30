@@ -433,20 +433,18 @@ hover, and `--ease-glide` `cubic-bezier(0.22, 1, 0.36, 1)` at 220 ms for telemet
   while a route's first queries are unresolved, and on the sign-in card while a login is
   pending. It counts only queries that have never produced data, so the 3 s map poll never
   flickers it, and it is `aria-hidden` (the pages keep their own `role="status"` copy).
-- Theme change: a click adds `theme-transitioning` to `<html>` for 300 ms. While it is present,
-  background, border, text, fill and stroke ease over 240 ms with `--ease-theme`
-  (`cubic-bezier(0.4, 0, 0.2, 1)`) and the switch thumb glides over the same 240 ms. A symmetric
-  curve keeps the swap in the middle of the window; the first version front-loaded a decelerating
-  curve, which read as a flip followed by a slow tail. The rule sits in the `base` layer, so a
-  component that already animates colour keeps its own timing instead of being overridden. The
-  palette is swapped on the frame after the class lands: changing both in one frame left the
-  browser nothing to interpolate from, so the page snapped. The class is removed before the next
-  interaction, so resize, scripts and E2E runs never inherit a global transition, and the
-  pre-paint boot script stays instant on load (no flash). `[data-no-theme-transition]` opts an
-  element out.
-- `@media (prefers-reduced-motion: reduce)` removes travel, stagger, the press dip and the theme
-  cross-fade: the loading band becomes a static full-width mark, the bars keep their final
-  width, and the theme swaps instantly.
+- Theme change: the palette swaps in one frame, so the chassis, the plates and the map invert
+  together. A `theme-switching` class is held on `<html>` for two frames and suspends component
+  transitions, so bay tiles, buttons and chips cannot fade on their own 150 ms hover timers behind
+  an already-dark chassis. The switch thumb opts out with `data-no-theme-transition` and glides
+  200 ms on `translate` with `--ease-glide`; that is the only part that moves. An earlier version
+  cross-faded every colour over 200-240 ms; against the dot grid, the chart marks and the tabular
+  labels the mix of animated and static surfaces read as a flip, so the cross-fade was removed
+  rather than retuned. The pre-paint boot script still applies the stored theme before the first
+  paint, so a reload never flashes the other palette.
+- `@media (prefers-reduced-motion: reduce)` removes travel, stagger and the press dip: the loading
+  band becomes a static full-width mark, the bars keep their final width, and the switch thumb
+  jumps instead of gliding.
 
 ### 9.6 Responsive behaviour
 
@@ -491,24 +489,24 @@ SQLite database and Vite on 5173:
 
 - `npx tsc -b` -> exit 0, no diagnostics.
 - `npm run lint` -> exit 0, 0 errors and 0 warnings.
-- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69) and `assets/index-Cq0RmF0C.css`
-  64.35 kB (12.93); `assets/index-CJMBw0ED.js` 354.02 kB (114.80);
-  `DashboardPage-ikWF50MS.js` 429.83 (121.44); `dialog-qtw5JX_5.js` 120.14 (37.03);
-  `MapPage-B7dRC5gT.js` 23.78 (6.79); `UsersPage-DCKu7vMv.js` 15.39 (4.54);
-  `format-CjGXy-g_.js` 11.24 (4.06); `ShuttlePage-CpjUa4PT.js` 9.07 (3.02); 11 Geist woff2
-  files 5.68-29.40 kB; built in 552 ms.
+- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69) and `assets/index-BFJFAKZO.css`
+  63.34 kB (12.80); `assets/index-Cwj5yeQd.js` 353.88 kB (114.78);
+  `DashboardPage-DfFUY3SN.js` 429.83 (121.44); `dialog-JiYhxAxv.js` 120.14 (37.03);
+  `MapPage-Ba96KdO5.js` 23.78 (6.79); `UsersPage-B-F7YMWA.js` 15.39 (4.54);
+  `format-Cg8rtQL0.js` 11.24 (4.06); `ShuttlePage-bleFhIle.js` 9.07 (3.02); 11 Geist woff2
+  files 5.68-29.40 kB; built in 618 ms.
 - `npx playwright test --list` -> exit 0; 15 tests in 6 files.
-- `npm test` -> 15 passed, 0 failed, 0 skipped in 23.8 s, exit 0; the JSON report recorded
+- `npm test` -> 15 passed, 0 failed, 0 skipped in 40.0 s, exit 0; the JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
 - A screenshot matrix over `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024 and
   375x812 in both themes produced 24 screenshots with no console error, no failed request and no
   HTTP response >= 400.
 - The motion was probed in Chromium: the header band measured 2 px and `rgb(255, 85, 0)` while
   delayed route queries were unresolved; `.bar-col` appeared 14 times (7 days x 2 segments);
-  under reduced motion the band measured 1280 px with `animation: none`; the theme click added
-  `theme-transitioning`, `getComputedStyle(main)` reported the five colour properties at 0.24 s
-  with `cubic-bezier(0.4, 0, 0.2, 1)`, the switch thumb's `translate` was sampled mid-flight at
-  26.9 px of 28 px, and the class was gone after 400 ms.
+  under reduced motion the band measured 1280 px with `animation: none`; the theme click painted
+  the final `rgb(9, 11, 14)` chassis on the first sampled frame, no panel or bay had a running
+  colour transition, `theme-switching` was gone within 100 ms, and the switch thumb's `translate`
+  was sampled mid-flight (16.8 px at 55 ms, 28 px at 218 ms).
 
 The earlier note about `spawn EPERM` no longer applies in this workspace. Playwright needs
 `TMP` and `TEMP` pointed at a writable directory: the API's SQLite savepoints create a statement

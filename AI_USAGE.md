@@ -45,7 +45,7 @@ Each row is a claim that the log or a commit backs. "Log" means an entry in
 | The UI was first restyled to a dark telemetry theme (palette, typography, map states, login, dashboard, users) and two admin scenarios were added to the Playwright suite: a role change and a password reset. A later pass replaced that theme; see the next row. | Log `2026-11-30 - U10: dark theme, admin specs, verification gate - AI`. |
 | The final visual pass replaced the dark telemetry theme with a tactile light-industrial HMI (matte chassis, white plates, carbon command bars, orange signal), added a persisted two-position night-shift switch with a pre-paint boot script, and made the favicon follow the colour scheme. | Log `2026-11-30 - Light-industrial HMI redesign and night shift - AI`; `src/index.css`, `src/app/ThemeToggle.tsx`, `index.html`, `public/favicon.svg`, `src/app/Layout.tsx`. |
 | Both applications were deployed: the API as a Vercel Python function on a Neon Postgres branch, the UI as a Vercel static build, then checked in a headless browser against the hosted pair. | Log `2026-11-30 - D3/D4: Vercel and Neon deployment - AI`. |
-| The motion layer (press dip, fade-and-rise entrances, telemetry bars, header loading band, scoped theme cross-fade) and the audit fixes were written by AI in the final polish pass, then verified with the full Playwright suite and a 24-screenshot matrix. | Log `2026-12-01 - Final polish, audit and production verification - AI`; `src/index.css`, `src/components/LoadingBar.tsx`, `src/app/Layout.tsx`, `src/app/ThemeToggle.tsx`, `src/features/dashboard/DashboardPage.tsx`, `src/features/shuttle/ShuttlePage.tsx`. |
+| The motion layer (press dip, fade-and-rise entrances, telemetry bars, header loading band, instant theme swap with a gliding switch thumb) and the audit fixes were written by AI in the final polish pass, then verified with the full Playwright suite and a 24-screenshot matrix. | Log `2026-12-01 - Final polish, audit and production verification - AI`; `src/index.css`, `src/components/LoadingBar.tsx`, `src/app/Layout.tsx`, `src/app/ThemeToggle.tsx`, `src/features/dashboard/DashboardPage.tsx`, `src/features/shuttle/ShuttlePage.tsx`. |
 
 ## Corrections made during the work
 
@@ -154,29 +154,32 @@ node follows `prefers-color-scheme`. The map keeps three redundant state cues, t
 and the `role="status"` banner; the load/unload conflict paths are unchanged.
 
 The motion layer is deliberately small: a 2 px `#FF5500` indeterminate band on the header (and on
-the sign-in card) while the first route queries or a login are unresolved, a one-click 240 ms scoped
-theme cross-fade, 220 ms telemetry bars, 180 ms fade-and-rise entrances, a 0.985 press dip, and a
-`prefers-reduced-motion` switch that removes travel, stagger and the cross-fade. All of it runs on
-`transform`/`opacity`, so no animation shifts layout or delays a selector.
+the sign-in card) while the first route queries or a login are unresolved, 220 ms telemetry bars,
+180 ms fade-and-rise entrances, a 0.985 press dip, and a `prefers-reduced-motion` switch that
+removes travel and stagger. All of it runs on `transform`/`opacity`, so no animation shifts layout
+or delays a selector. The theme itself swaps in one frame; only the switch thumb glides. A first
+attempt cross-faded every surface over 200-240 ms, but against the dot grid and the chart marks the
+mix of animated and static colours read as a flip, so the cross-fade was removed rather than tuned.
 
 Verified after the pass:
 
 - `npx tsc -b` -> exit 0.
 - `npm run lint` -> exit 0, 0 errors and 0 warnings.
-- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69), `assets/index-Cq0RmF0C.css` 64.35 kB
-  (12.93), `assets/index-CJMBw0ED.js` 354.02 kB (114.80), `DashboardPage-ikWF50MS.js` 429.83
-  (121.44), `dialog-qtw5JX_5.js` 120.14 (37.03), built in 552 ms.
+- `npm run build` -> exit 0; `index.html` 1.29 kB (gzip 0.69), `assets/index-BFJFAKZO.css` 63.34 kB
+  (12.80), `assets/index-Cwj5yeQd.js` 353.88 kB (114.78), `DashboardPage-DfFUY3SN.js` 429.83
+  (121.44), `dialog-JiYhxAxv.js` 120.14 (37.03), built in 618 ms.
 - `npx playwright test --list` -> exit 0, 15 tests in 6 files.
-- `npm test` -> 15 passed, 0 failed, 0 skipped in 23.8 s, exit 0; the JSON report recorded
+- `npm test` -> 15 passed, 0 failed, 0 skipped in 40.0 s, exit 0; the JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
 - 24 screenshots across `/`, `/shuttle`, `/dashboard` and `/users` at 1280x900, 768x1024 and
   375x812 in both themes: no console error, no failed request, no HTTP response >= 400, and
   page-level horizontal overflow measured 0 px in every combination.
 - Chromium probes of the motion: the band measured 2 px and `rgb(255, 85, 0)` while delayed queries
   were unresolved; `.bar-col` rendered 14 times (7 days x 2 segments); under reduced motion the band
-  was a static 1280 px mark with `animation: none`; the theme click added `theme-transitioning`,
-  the five colour properties computed to 0.2 s with `cubic-bezier(0.22, 1, 0.36, 1)`, and the class
-  was gone after 400 ms.
+  was a static 1280 px mark with `animation: none`; the theme click reached the final dark chassis
+  on the first frame, no panel or bay kept a running colour transition, `theme-switching` cleared
+  within 100 ms, and the switch thumb's `translate` was sampled mid-glide (16.8 px at 55 ms, 28 px
+  at 218 ms).
 - Token contrast computed from the hex pairs: light free/occupied/transfer 7.29/7.60/8.01, secondary
   ink on chassis 4.90; dark 11.31/9.49/9.79, secondary ink on chassis 7.63.
 - `git status --porcelain` in `warehouse-api` is empty.

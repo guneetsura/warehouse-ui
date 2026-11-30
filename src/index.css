@@ -86,14 +86,6 @@
   --dur-tap: 150ms;
   --dur-enter: 180ms;
   --dur-bar: 220ms;
-  /*
-   * Theme only: a symmetric ease and a longer window. A decelerating curve
-   * front-loads the swap so the page appears to flip, then crawls through a
-   * low-contrast tail; this one spends its time in the middle where the eye
-   * can follow it.
-   */
-  --ease-theme: cubic-bezier(0.4, 0, 0.2, 1);
-  --dur-theme: 240ms;
 }
 
 /*
@@ -698,24 +690,13 @@
 }
 
 /*
- * Theme cross-fade. The class lives for 300 ms and is only added on click, so
- * the boot paint stays instant and nothing inherits a transition afterwards.
- * It sits in the base layer, below components and utilities, so any element
- * that already animates itself keeps its own timing: the switch thumb still
- * slides on translate while the chassis behind it fades.
+ * The palette swaps in one frame; only the switch thumb travels. This class is
+ * held for two frames around the swap and suspends component transitions, so
+ * bay tiles, buttons and chips do not fade behind an already-dark chassis.
+ * The thumb opts out with data-no-theme-transition and keeps its glide.
  */
-@layer base {
-  :where(html.theme-transitioning),
-  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition])),
-  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition]))::before,
-  :where(html.theme-transitioning) :where(*:not([data-no-theme-transition]))::after {
-    transition:
-      background-color var(--dur-theme) var(--ease-theme),
-      border-color var(--dur-theme) var(--ease-theme),
-      color var(--dur-theme) var(--ease-theme),
-      fill var(--dur-theme) var(--ease-theme),
-      stroke var(--dur-theme) var(--ease-theme);
-  }
+:where(html.theme-switching) :where(*:not([data-no-theme-transition])) {
+  transition: none !important;
 }
 
 /*
@@ -765,11 +746,6 @@
     animation: none;
     transform: none;
     opacity: 0.9;
-  }
-
-  /* The toggle skips the class when motion is reduced; this is the belt. */
-  html.theme-transitioning * {
-    transition-duration: 0.01ms !important;
   }
 
   /* Keep the ring legible without animating it. */

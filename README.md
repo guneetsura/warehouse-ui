@@ -165,7 +165,7 @@ prints a value.
 - Command: `npm test` (Playwright, Chromium, one worker), against a local API on a seeded SQLite
   database and Vite on 5173.
 - Date: **1 December 2026**.
-- Result: **15 passed, 0 failed, 0 skipped**, 23.8 s, exit code 0. The JSON report recorded
+- Result: **15 passed, 0 failed, 0 skipped**, 40.0 s, exit code 0. The JSON report recorded
   `expected 15, unexpected 0, flaky 0, skipped 0`.
 - Covered: role login and navigation for all three roles; technician load (cell shows occupied with
   matching details); load into a cell taken meanwhile rejected with a message and no change; unload
