@@ -174,6 +174,13 @@ prints a value.
   the old token returns 401; admin changes a role and the API stores it; admin resets a password, the
   old token stops working and the new password signs in; dashboard counts equal map counts; the map
   and Load dialog at 375 px; keyboard selection of a map cell; theme switch persists across a reload.
+- Hosted run (same date): `npx playwright test e2e/roles.spec.ts e2e/dashboard.spec.ts` with
+  `UI_BASE_URL=https://iitb-assignment-ui.vercel.app` and
+  `API_BASE_URL=https://iitb-assignment.vercel.app` -> **5 passed**, 25.6 s, exit code 0. These two
+  specs are read-only: role login and navigation for all three roles, the theme switch, and the
+  dashboard counts against the map. The deployed UI served this build (the live CSS contains
+  `theme-switching` and no `theme-transitioning`), and `/health/` answered
+  `200 {"status": "ok"}`.
 - Environment note: on this Windows host Playwright must run with `TMP` and `TEMP` pointing at a
   writable directory. SQLite savepoints create a statement journal under `%LOCALAPPDATA%\Temp`, and a
   sandbox that denies that path turns the four mutating tests into HTTP 500s. The workaround is
